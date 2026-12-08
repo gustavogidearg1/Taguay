@@ -201,6 +201,11 @@
                         </a>
                     </li>
                     <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.pesadas.index') }}">
+                            <i class="fa-solid fa-weight-scale me-2"></i> Pesadas y GMD
+                        </a>
+                    </li>
+                    <li>
                         <a class="dropdown-item" href="{{ route('ganaderia.movimientos.index') }}">
                             <i class="fa-solid fa-list-check me-2"></i> Movimientos
                         </a>

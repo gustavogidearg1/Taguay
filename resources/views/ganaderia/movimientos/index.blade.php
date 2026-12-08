@@ -80,6 +80,7 @@
                                     <span class="badge bg-{{ $color }}"><i class="fa-solid {{ $icono }} me-1"></i>{{ $m->tipo_label }}</span>
                                     @if ($m->subtipo && $m->subtipo !== 'peso') <div class="small text-muted">{{ $m->subtipo_label }}</div> @endif
                                     @if ($m->causaMortandad) <div class="small text-muted">{{ $m->causaMortandad->nombre }}</div> @endif
+                                    @if ($m->tipo === 'pesada' && $m->pesada) <div class="small text-muted">{{ number_format((float) $m->pesada->peso_promedio, 1, ',', '.') }} kg por cabeza · {{ $m->pesada->cabezas_pesadas }} pesadas</div> @endif
                                 </td>
                                 <td>
                                     <a href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" class="fw-semibold text-decoration-none">{{ $m->tropa->codigo ?? '—' }}</a>

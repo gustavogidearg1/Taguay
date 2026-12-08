@@ -4,6 +4,7 @@ namespace App\Services\Ganaderia;
 
 use App\Models\Deposito;
 use App\Models\HaciendaMovimiento;
+use App\Models\Pesada;
 use App\Models\Tropa;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,6 +17,7 @@ use Illuminate\Validation\ValidationException;
  * agrega renglones con signo en hacienda_movimientos, y el stock sale de sumarlos.
  *
  * - Movimientos que cambian el stock total: ingreso (+), apertura (+), mortandad (−), salida (−), ajuste (±).
+ * - Pesada: no cambia las cabezas; corrige los kilos de la tropa con el peso real.
  * - Movimientos que NO lo cambian (dos renglones que se compensan, unidos por "grupo"):
  *   traslado, división y cambio de categoría.
  *
@@ -132,8 +134,85 @@ class HaciendaService
                 'origen_carga' => $d['origen_carga'] ?? 'campo',
             ]);
 
+            // La pesada de carga también es un peso real: queda registrada para calcular la GMD
+            if (! empty($d['kilos'])) {
+                Pesada::create([
+                    'tropa_id' => $tropa->id,
+                    'movimiento_id' => $mov->id,
+                    'fecha' => $d['fecha'],
+                    'tipo' => 'carga',
+                    'cabezas_pesadas' => $cabezas,
+                    'kilos_balanza' => $kilos,
+                    'kilos_netos' => $kilos,
+                    'peso_promedio' => round($kilos / $cabezas, 2),
+                    'cabezas_tropa' => $total,
+                    'origen_carga' => $d['origen_carga'] ?? 'campo',
+                    'user_id' => $userId,
+                ]);
+            }
+
             $this->actualizarEstado($tropa);
             return $mov;
+        });
+    }
+
+    /**
+     * Pesada de control: se pesa una muestra (o toda la tropa) y su promedio pasa a ser el peso
+     * de la tropa. En el libro queda un renglón "pesada" sin cabezas, con los kilos que la tropa
+     * ganó o perdió respecto de lo que figuraba.
+     * $d: fecha, cabezas (pesadas), kilos (de balanza), desbaste_pct, observacion, origen_carga
+     */
+    public function pesada(Tropa $tropa, array $d, ?int $userId): Pesada
+    {
+        return DB::transaction(function () use ($tropa, $d, $userId) {
+            $total = $tropa->cabezas();
+            $pesadas = (int) $d['cabezas'];
+
+            if ($total <= 0) {
+                throw ValidationException::withMessages(['tropa_id' => "La tropa {$tropa->codigo} no tiene hacienda."]);
+            }
+            if ($pesadas > $total) {
+                throw ValidationException::withMessages([
+                    'cabezas' => "La tropa {$tropa->codigo} tiene {$total} cabezas: no se pueden haber pesado {$pesadas}.",
+                ]);
+            }
+
+            // Las pesadas se comparan en orden: no puede cargarse una anterior a lo último que le pasó a la tropa
+            $ultima = $tropa->movimientos()->max('fecha');
+            if ($ultima && $d['fecha'] < substr((string) $ultima, 0, 10)) {
+                throw ValidationException::withMessages([
+                    'fecha' => 'La pesada no puede ser anterior al último movimiento de la tropa (' . date('d/m/Y', strtotime($ultima)) . ').',
+                ]);
+            }
+
+            $balanza = (float) $d['kilos'];
+            $desbaste = isset($d['desbaste_pct']) && $d['desbaste_pct'] !== '' ? (float) $d['desbaste_pct'] : null;
+            $netos = round($balanza * (1 - ($desbaste ?? 0) / 100), 2);
+            $promedio = round($netos / $pesadas, 2);
+
+            // Lo que cambia el peso de TODA la tropa al aplicarle el promedio de la muestra
+            $diferencia = round($promedio * $total - $tropa->kilos(), 2);
+
+            $mov = $this->renglon($tropa, 'pesada', 0, $diferencia, $d['fecha'], $userId, [
+                'observacion' => $d['observacion'] ?? null,
+                'origen_carga' => $d['origen_carga'] ?? 'campo',
+            ]);
+
+            return Pesada::create([
+                'tropa_id' => $tropa->id,
+                'movimiento_id' => $mov->id,
+                'fecha' => $d['fecha'],
+                'tipo' => 'control',
+                'cabezas_pesadas' => $pesadas,
+                'kilos_balanza' => $balanza,
+                'desbaste_pct' => $desbaste,
+                'kilos_netos' => $netos,
+                'peso_promedio' => $promedio,
+                'cabezas_tropa' => $total,
+                'observacion' => $d['observacion'] ?? null,
+                'origen_carga' => $d['origen_carga'] ?? 'campo',
+                'user_id' => $userId,
+            ]);
         });
     }
 

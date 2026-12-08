@@ -81,6 +81,12 @@ class HaciendaMovimiento extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** La pesada real asociada a este renglón (pesada de control o de carga), si la hay. */
+    public function pesada()
+    {
+        return $this->hasOne(Pesada::class, 'movimiento_id');
+    }
+
     public function getTipoLabelAttribute(): string
     {
         return Ganaderia::TIPOS[$this->tipo] ?? $this->tipo;

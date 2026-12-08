@@ -23,6 +23,7 @@ El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda
 | **Cargar movimiento** | Registrar lo que pasó. Está pensada para el celular. |
 | **Stock de hacienda** | Cuánta hacienda hay, a hoy o a cualquier fecha. |
 | **Tropas** | Listado de tropas y la ficha de cada una, con su historial. |
+| **Pesadas y GMD** | Cuánto está engordando cada tropa (ver el capítulo 07). |
 | **Movimientos** | Todos los movimientos cargados, con filtros. |
 | Haciendas (historial) | Los registros anteriores a este módulo. Solo consulta. |
 
@@ -34,6 +35,7 @@ Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo t
 |---|---|---|
 | **Ingreso** | Entra hacienda: compra, recepción de hotelería o nacimiento | **Suma.** Crea una tropa nueva. |
 | **Traslado** | La tropa (o una parte) cambia de depósito | No cambia el total |
+| **Pesada** | Se pesó la tropa o una muestra (ver el capítulo 07) | No cambia las cabezas; actualiza los kilos |
 | **Mortandad** | Mueren animales | **Resta** |
 | **Salida / Venta** | Venta a frigorífico o consignatario, devolución de hotelería, consumo propio | **Resta** |
 | **Cambio de categoría** | Por ejemplo, de Ternero a Novillito | No cambia el total |

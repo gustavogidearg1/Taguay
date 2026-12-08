@@ -111,6 +111,9 @@
         </div>
     </div>
 
+    {{-- Peso y GMD (Etapa 2) --}}
+    @include('ganaderia.tropas._peso')
+
     {{-- Historial --}}
     <div class="card mat-card">
         <div class="card-header bg-white py-3">
@@ -146,6 +149,12 @@
                                     <div><i class="fa-solid fa-link me-1"></i>
                                         {{ $m->cabezas > 0 ? 'Viene de la tropa' : 'Pasa a la tropa' }}
                                         <a href="{{ route('ganaderia.tropas.show', $m->tropaRelacionada) }}">{{ $m->tropaRelacionada->codigo }}</a>
+                                    </div>
+                                @endif
+                                @if ($m->pesada)
+                                    <div><strong>{{ $m->pesada->tipo_label }}:</strong>
+                                        {{ $n($m->pesada->cabezas_pesadas) }} cabezas, {{ $n($m->pesada->kilos_balanza) }} kg de balanza{{ $m->pesada->desbaste_pct > 0 ? ' (desbaste ' . $n($m->pesada->desbaste_pct, 1) . ' %)' : '' }}
+                                        → <strong>{{ $n($m->pesada->peso_promedio, 1) }} kg por cabeza</strong>
                                     </div>
                                 @endif
                                 @if ($m->causaMortandad) <div><strong>Causa:</strong> {{ $m->causaMortandad->nombre }}</div> @endif

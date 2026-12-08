@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 /**
- * Movimientos de hacienda: la carga (ingreso, traslado, mortandad, salida, cambio de categoría, ajuste)
+ * Movimientos de hacienda: la carga (ingreso, traslado, pesada, mortandad, salida, cambio de categoría, ajuste)
  * y el listado. Las reglas de stock están en App\Services\Ganaderia\HaciendaService.
  */
 class MovimientoController extends Controller
@@ -33,7 +33,7 @@ class MovimientoController extends Controller
     {
         $tipo = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS) ? $request->input('tipo') : null;
 
-        $movimientos = HaciendaMovimiento::with(['tropa', 'categoria', 'establecimiento', 'deposito', 'causaMortandad', 'cliente', 'vendedor', 'user'])
+        $movimientos = HaciendaMovimiento::with(['tropa', 'categoria', 'establecimiento', 'deposito', 'causaMortandad', 'cliente', 'vendedor', 'user', 'pesada'])
             ->when($tipo, fn ($q) => $q->where('tipo', $tipo))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->where('establecimiento_id', $v))
             ->when($request->input('desde'), fn ($q, $v) => $q->whereDate('fecha', '>=', $v))
@@ -183,6 +183,27 @@ class MovimientoController extends Controller
                 $this->hacienda->salida($tropa, $d, $userId);
 
                 return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Salida registrada: {$d['cabezas']} cabezas de la tropa {$tropa->codigo}.");
+
+            case 'pesada':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'cabezas' => ['required', 'integer', 'min:1'],
+                    'kilos' => ['required', 'numeric', 'min:1', 'max:999999999'],
+                    'desbaste_pct' => ['nullable', 'numeric', 'min:0', 'max:20'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + [
+                    'cabezas.required' => 'Indicá cuántas cabezas se pesaron.',
+                    'kilos.required' => 'Indicá los kilos que marcó la balanza.',
+                    'desbaste_pct.max' => 'El desbaste no puede superar el 20 %.',
+                ]);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $d['fecha'] = $request->input('fecha');
+                $d['origen_carga'] = $origen;
+                $pesada = $this->hacienda->pesada($tropa, $d, $userId);
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)
+                    ->with('success', "Pesada registrada en la tropa {$tropa->codigo}: " . number_format((float) $pesada->peso_promedio, 1, ',', '.') . ' kg por cabeza.');
 
             case 'cambio_categoria':
                 $d = $request->validate([

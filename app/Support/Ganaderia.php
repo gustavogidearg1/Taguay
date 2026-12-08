@@ -18,6 +18,7 @@ class Ganaderia
         'traslado'         => 'Traslado entre depósitos',
         'division'         => 'División de tropa',
         'cambio_categoria' => 'Cambio de categoría',
+        'pesada'           => 'Pesada',
     ];
 
     /** Ícono (Font Awesome) y color (Bootstrap) de cada tipo, para listados e historial. */
@@ -30,12 +31,14 @@ class Ganaderia
         'traslado'         => ['fa-right-left', 'info'],
         'division'         => ['fa-code-branch', 'info'],
         'cambio_categoria' => ['fa-tags', 'info'],
+        'pesada'           => ['fa-weight-scale', 'dark'],
     ];
 
     /** Movimientos que el usuario carga desde "Cargar movimiento". */
     public const TIPOS_CARGA = [
         'ingreso'          => ['label' => 'Ingreso',             'ayuda' => 'Entra hacienda: compra, hotelería o nacimiento. Crea una tropa nueva.'],
         'traslado'         => ['label' => 'Traslado',            'ayuda' => 'La tropa (o una parte) cambia de depósito. No cambia el stock total.'],
+        'pesada'           => ['label' => 'Pesada',              'ayuda' => 'Se pesó la tropa o una muestra. Actualiza su peso y permite calcular la ganancia diaria (GMD).'],
         'mortandad'        => ['label' => 'Mortandad',           'ayuda' => 'Muerte de animales. Resta del stock.'],
         'salida'           => ['label' => 'Salida / Venta',      'ayuda' => 'Sale hacienda: venta, devolución de hotelería o consumo. Resta del stock.'],
         'cambio_categoria' => ['label' => 'Cambio de categoría', 'ayuda' => 'La tropa (o una parte) pasa a otra categoría. No cambia el stock total.'],
@@ -55,6 +58,12 @@ class Ganaderia
         'venta_consignatario'  => 'Venta a consignatario',
         'devolucion_hoteleria' => 'Devolución de hotelería',
         'consumo_propio'       => 'Consumo propio',
+    ];
+
+    /** Tipos de pesada real. */
+    public const TIPOS_PESADA = [
+        'control' => 'Pesada de control',
+        'carga'   => 'Pesada de carga (salida)',
     ];
 
     /** De quién es la hacienda. */

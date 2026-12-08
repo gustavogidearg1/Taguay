@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Categoria;
 use App\Models\Establecimiento;
 use App\Models\Tropa;
+use App\Services\Ganaderia\PesoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Tropas: listado con su stock actual y ficha con el historial de movimientos. */
+/** Tropas: listado con su stock actual y ficha con el historial de movimientos, las pesadas y la GMD. */
 class TropaController extends Controller
 {
     public function index(Request $request)
@@ -42,12 +43,12 @@ class TropaController extends Controller
         ]);
     }
 
-    public function show(Tropa $tropa)
+    public function show(Tropa $tropa, PesoService $peso)
     {
         $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario', 'creador']);
 
         $movimientos = $tropa->movimientos()
-            ->with(['categoria', 'deposito.establecimiento', 'tropaRelacionada', 'vendedor', 'consignatario', 'cliente', 'causaMortandad', 'user'])
+            ->with(['categoria', 'deposito.establecimiento', 'tropaRelacionada', 'vendedor', 'consignatario', 'cliente', 'causaMortandad', 'user', 'pesada'])
             ->orderByDesc('fecha')->orderByDesc('id')
             ->get();
 
@@ -59,6 +60,7 @@ class TropaController extends Controller
             'promedio' => $tropa->pesoPromedio(),
             'ingresadas' => (int) $movimientos->whereIn('tipo', ['apertura', 'ingreso'])->sum('cabezas'),
             'muertas' => (int) abs($movimientos->where('tipo', 'mortandad')->sum('cabezas')),
+            'peso' => $peso->evolucion($tropa),   // pesadas, GMD y proyección
         ]);
     }
 

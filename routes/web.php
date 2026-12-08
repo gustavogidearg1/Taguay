@@ -227,6 +227,10 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::delete('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'destroy'])
         ->name('movimientos.destroy')->middleware('role:admin');
 
+    // Etapa 2: pesadas y GMD (la pesada se carga desde "Cargar movimiento")
+    Route::get('pesadas', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'index'])->name('pesadas.index');
+    Route::get('pesadas/exportar', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'exportar'])->name('pesadas.exportar');
+
     Route::get('organizaciones/buscar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'buscarOrganizaciones'])->name('organizaciones.buscar');
 });
 

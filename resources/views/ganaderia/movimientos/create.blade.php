@@ -44,7 +44,7 @@
                     </div>
 
                     {{-- Tropa (todo menos ingreso) --}}
-                    <div class="col-12 col-md-8" data-tipos="traslado mortandad salida cambio_categoria ajuste">
+                    <div class="col-12 col-md-8" data-tipos="traslado pesada mortandad salida cambio_categoria ajuste">
                         <label class="form-label fw-semibold">Tropa <span class="text-danger">*</span></label>
                         <select name="tropa_id" id="tropa_id" class="form-select form-select-lg">
                             <option value="">Seleccionar…</option>
@@ -160,6 +160,30 @@
                             <label class="form-label fw-semibold">Cabezas</label>
                             <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric" placeholder="Toda la tropa">
                             <div class="form-text">Vacío = se mueve toda la tropa. Si ponés una parte, esos animales forman una tropa nueva.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= PESADA ================= --}}
+                <div data-tipos="pesada" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas pesadas <span class="text-danger">*</span></label>
+                            <input type="number" name="cabezas" id="cabezasPesada" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Cuántos animales pasaron por la balanza. Puede ser una muestra.</div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Kilos de balanza <span class="text-danger">*</span></label>
+                            <input type="number" name="kilos" id="kilosPesada" class="form-control form-control-lg" value="{{ old('kilos') }}" min="1" step="0.01" inputmode="decimal">
+                            <div class="form-text">El total que sumaron esos animales.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Desbaste (%)</label>
+                            <input type="number" name="desbaste_pct" id="desbastePesada" class="form-control form-control-lg" value="{{ old('desbaste_pct') }}" min="0" max="20" step="0.1" inputmode="decimal" placeholder="Opcional">
+                            <div class="form-text">Si corresponde descontarlo. Vacío = se toma el peso de balanza.</div>
+                        </div>
+                        <div class="col-12">
+                            <div id="resultadoPesada" class="info-tropa" hidden></div>
                         </div>
                     </div>
                 </div>
@@ -415,6 +439,36 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     selTropa.addEventListener('change', mostrarTropa);
 
+    // ---------- Pesada: promedio de la muestra y diferencia con lo que figura ----------
+    const cabP = document.getElementById('cabezasPesada');
+    const kilP = document.getElementById('kilosPesada');
+    const desP = document.getElementById('desbastePesada');
+    const resP = document.getElementById('resultadoPesada');
+    function calcularPesada() {
+        const c = parseFloat(cabP.value), k = parseFloat(kilP.value), d = parseFloat(desP.value) || 0;
+        if (!(c > 0 && k > 0) || cabP.disabled) { resP.hidden = true; return; }
+
+        const promedio = k * (1 - d / 100) / c;
+        let texto = '<strong>' + formato(promedio, 1) + ' kg por cabeza</strong>' + (d > 0 ? ' (con ' + formato(d, 1) + ' % de desbaste)' : '');
+
+        const o = selTropa.selectedOptions[0];
+        if (o && o.value) {
+            const cabTropa = Number(o.dataset.cabezas), kgTropa = Number(o.dataset.kilos);
+            if (cabTropa > 0 && kgTropa > 0) {
+                const dif = promedio - kgTropa / cabTropa;
+                texto += '<br><span class="text-muted">La tropa figura con ' + formato(kgTropa / cabTropa, 1) + ' kg: '
+                    + (dif >= 0 ? 'ganó ' : 'perdió ') + formato(Math.abs(dif), 1) + ' kg por cabeza. Ese promedio se aplica a las '
+                    + formato(cabTropa) + ' cabezas de la tropa.</span>';
+            }
+            if (c > cabTropa) texto += '<br><span class="text-danger">La tropa tiene ' + formato(cabTropa) + ' cabezas: no pueden haberse pesado más.</span>';
+        }
+        resP.innerHTML = texto;
+        resP.hidden = false;
+    }
+    [cabP, kilP, desP].forEach(el => el.addEventListener('input', calcularPesada));
+    selTropa.addEventListener('change', calcularPesada);
+    radios.forEach(r => r.addEventListener('change', calcularPesada));
+
     // ---------- Buscador de organizaciones ----------
     const urlBuscar = @json(route('ganaderia.organizaciones.buscar'));
     form.querySelectorAll('[data-org-buscador]').forEach(function (caja) {
@@ -463,6 +517,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     aplicarTipo();
+    calcularPesada();
 });
 </script>
 @endsection
