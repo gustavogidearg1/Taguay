@@ -249,10 +249,13 @@ class MovimientoController extends Controller
         );
     }
 
-    /** Aviso por mail del ingreso (a quien cargó, con copia a logística), como hacía "Nueva Hacienda". */
+    /**
+     * Aviso por mail del ingreso (a quien cargó, con copia a logística), como hacía "Nueva Hacienda".
+     * Está APAGADO por defecto. Para encenderlo, agregar en el .env: GANADERIA_AVISAR_INGRESO=true
+     */
     private function avisarIngreso(Tropa $tropa, Request $request): void
     {
-        if (! $request->user()?->email) {
+        if (! config('services.ganaderia.avisar_ingreso') || ! $request->user()?->email) {
             return;
         }
 

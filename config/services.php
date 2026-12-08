@@ -31,6 +31,14 @@ return [
         'api_version'     => env('WHATSAPP_API_VERSION', 'v27.0'),
     ],
 
+    /*
+    | Ganadería. El aviso por mail de cada Ingreso de hacienda (a quien lo cargó, con copia a
+    | logística) está apagado. Se enciende con GANADERIA_AVISAR_INGRESO=true en el .env.
+    */
+    'ganaderia' => [
+        'avisar_ingreso' => env('GANADERIA_AVISAR_INGRESO', false),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

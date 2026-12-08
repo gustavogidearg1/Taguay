@@ -50,7 +50,7 @@ Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo t
 - **Ajuste:** el **motivo es obligatorio**.
 - **Vendedor, cliente, consignatario y propietario:** se buscan escribiendo parte del nombre y se eligen de la lista.
 
-Al cargar un **Ingreso**, el sistema manda un mail a quien lo cargó, con copia a logística.
+El aviso por mail de cada **Ingreso** (a quien lo cargó, con copia a logística) está **desactivado** por ahora. Si se necesita, lo activa el Administrador del sistema.
 
 ## 4. Stock de hacienda
 
