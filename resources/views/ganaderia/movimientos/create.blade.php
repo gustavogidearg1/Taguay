@@ -1,0 +1,468 @@
+@extends('layouts.app')
+
+@section('title', 'Cargar movimiento de hacienda')
+
+@php
+    $n = fn ($v, $d = 0) => number_format((float) $v, $d, ',', '.');
+    $depositosPorEst = $depositos->groupBy(fn ($d) => $d->establecimiento->nombre ?? '');
+@endphp
+
+@section('content')
+<div class="page-wrap carga-wrap">
+    <div class="card mat-card">
+        <div class="card-header header-mint py-3">
+            <div class="mat-header">
+                <h3 class="mat-title"><i class="fa-solid fa-cow me-2"></i> Cargar movimiento</h3>
+                <div class="ms-auto"><a href="{{ route('ganaderia.stock') }}" class="btn btn-outline-secondary btn-mat">Volver</a></div>
+            </div>
+        </div>
+
+        <div class="card-body">
+            @include('ganaderia.abm._avisos')
+
+            <form id="form-movimiento" action="{{ route('ganaderia.movimientos.store') }}" method="POST" autocomplete="off">
+                @csrf
+
+                {{-- 1) Qué pasó --}}
+                <label class="form-label fw-semibold">¿Qué querés registrar? <span class="text-danger">*</span></label>
+                <div class="row g-2 mb-2">
+                    @foreach ($tipos as $clave => $t)
+                        <div class="col-6 col-md-4">
+                            <input type="radio" class="btn-check" name="tipo" id="tipo_{{ $clave }}" value="{{ $clave }}" @checked($tipoInicial === $clave)>
+                            <label class="btn btn-outline-success w-100 tipo-btn" for="tipo_{{ $clave }}" data-ayuda="{{ $t['ayuda'] }}">{{ $t['label'] }}</label>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="alert alert-light border py-2 small" id="ayudaTipo"></div>
+
+                <div class="row g-3">
+                    {{-- Fecha --}}
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-semibold">Fecha <span class="text-danger">*</span></label>
+                        <input type="date" name="fecha" class="form-control form-control-lg" value="{{ old('fecha', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
+                        <div class="form-text">El día en que ocurrió, aunque lo cargues después.</div>
+                    </div>
+
+                    {{-- Tropa (todo menos ingreso) --}}
+                    <div class="col-12 col-md-8" data-tipos="traslado mortandad salida cambio_categoria ajuste">
+                        <label class="form-label fw-semibold">Tropa <span class="text-danger">*</span></label>
+                        <select name="tropa_id" id="tropa_id" class="form-select form-select-lg">
+                            <option value="">Seleccionar…</option>
+                            @foreach ($tropas as $t)
+                                <option value="{{ $t->id }}"
+                                        data-cabezas="{{ (int) $t->cabezas_actuales }}"
+                                        data-kilos="{{ (float) $t->kilos_actuales }}"
+                                        data-deposito="{{ $t->deposito_id }}"
+                                        data-categoria="{{ $t->categoria_id }}"
+                                        data-detalle="{{ ($t->categoria->nombre ?? '') . ' · ' . ($t->deposito->nombre ?? '') . ' (' . ($t->establecimiento->nombre ?? '') . ')' }}"
+                                        @selected((string) $tropaInicial === (string) $t->id)>
+                                    {{ $t->codigo }} · {{ $t->nombre ?: ($t->categoria->nombre ?? '') }} · {{ $t->deposito->nombre ?? '' }} · {{ $n($t->cabezas_actuales) }} cab.
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">El grupo de animales sobre el que cargás el movimiento. Solo aparecen las tropas con hacienda.</div>
+                        <div id="infoTropa" class="info-tropa mt-2" hidden></div>
+                    </div>
+                </div>
+
+                {{-- ================= INGRESO ================= --}}
+                <div data-tipos="ingreso" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Origen <span class="text-danger">*</span></label>
+                            <select name="subtipo" id="origenIngreso" class="form-select form-select-lg">
+                                @foreach ($origenes as $k => $label)
+                                    <option value="{{ $k }}" @selected(old('subtipo', 'compra') === $k)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">De dónde viene. En hotelería la hacienda es de un tercero.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Categoría <span class="text-danger">*</span></label>
+                            <select name="categoria_id" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($categorias as $c)
+                                    <option value="{{ $c->id }}" @selected((string) old('categoria_id') === (string) $c->id)>{{ $c->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Si falta una, el administrador la agrega en ABM → Ganadería.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Nombre de la tropa</label>
+                            <input type="text" name="nombre" class="form-control form-control-lg" value="{{ old('nombre') }}" maxlength="100" placeholder="Opcional">
+                            <div class="form-text">El código (T-0001) se pone solo. El nombre ayuda a reconocerla.</div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Establecimiento <span class="text-danger">*</span></label>
+                            <select id="establecimientoIngreso" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($establecimientos as $e)
+                                    <option value="{{ $e->id }}">{{ $e->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Solo aparecen los que tienen depósitos ganaderos.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Depósito <span class="text-danger">*</span></label>
+                            <select name="deposito_id" id="depositoIngreso" class="form-select form-select-lg">
+                                <option value="">Elegí primero el establecimiento…</option>
+                                @foreach ($depositos as $d)
+                                    <option value="{{ $d->id }}" data-establecimiento="{{ $d->establecimiento_id }}" @selected((string) old('deposito_id') === (string) $d->id)>{{ $d->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">El potrero o corral donde queda la hacienda.</div>
+                        </div>
+
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas <span class="text-danger">*</span></label>
+                            <input type="number" name="cabezas" id="cabezasIngreso" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Cantidad de animales.</div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Kilos totales</label>
+                            <input type="number" name="kilos" id="kilosIngreso" class="form-control form-control-lg" value="{{ old('kilos') }}" min="0" step="0.01" inputmode="decimal">
+                            <div class="form-text">Peso de toda la tropa, ya con el desbaste descontado.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Kg por cabeza</label>
+                            <input type="text" id="promedioIngreso" class="form-control form-control-lg" readonly tabindex="-1" placeholder="Se calcula solo">
+                            <div class="form-text">Kilos ÷ cabezas.</div>
+                        </div>
+
+                        <div class="col-12 col-md-6" data-origen="hoteleria">
+                            @include('ganaderia._buscar_organizacion', ['campo' => 'propietario_id', 'etiqueta' => 'Propietario de la hacienda', 'obligatorio' => true, 'ayuda' => 'El dueño de los animales que Taguay tiene en hotelería.'])
+                        </div>
+                        <div class="col-12 col-md-6" data-origen="compra">
+                            @include('ganaderia._buscar_organizacion', ['campo' => 'vendedor_id', 'etiqueta' => 'Vendedor', 'ayuda' => 'Opcional. A quién se le compró.'])
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= TRASLADO ================= --}}
+                <div data-tipos="traslado" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold">Depósito de destino <span class="text-danger">*</span></label>
+                            <select name="deposito_destino_id" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($depositosPorEst as $est => $lista)
+                                    <optgroup label="{{ $est }}">
+                                        @foreach ($lista as $d)
+                                            <option value="{{ $d->id }}" @selected((string) old('deposito_destino_id') === (string) $d->id)>{{ $d->nombre }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            <div class="form-text">A dónde va. Puede ser en el mismo establecimiento o en otro.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas</label>
+                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric" placeholder="Toda la tropa">
+                            <div class="form-text">Vacío = se mueve toda la tropa. Si ponés una parte, esos animales forman una tropa nueva.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= MORTANDAD ================= --}}
+                <div data-tipos="mortandad" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas muertas <span class="text-danger">*</span></label>
+                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Se descuentan del stock.</div>
+                        </div>
+                        <div class="col-6 col-md-8">
+                            <label class="form-label fw-semibold">Causa <span class="text-danger">*</span></label>
+                            <select name="causa_mortandad_id" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($causas as $c)
+                                    <option value="{{ $c->id }}" @selected((string) old('causa_mortandad_id') === (string) $c->id)>{{ $c->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Elegí la más cercana. Los detalles van en la observación.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= SALIDA ================= --}}
+                <div data-tipos="salida" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Tipo de salida <span class="text-danger">*</span></label>
+                            <select name="subtipo" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($tiposSalida as $k => $label)
+                                    <option value="{{ $k }}" @selected(old('subtipo') === $k)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Por qué sale la hacienda.</div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas <span class="text-danger">*</span></label>
+                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
+                            <div class="form-text">Cuántas salen.</div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Kilos reales</label>
+                            <input type="number" name="kilos" class="form-control form-control-lg" value="{{ old('kilos') }}" min="1" step="0.01" inputmode="decimal" placeholder="Opcional">
+                            <div class="form-text">Si se pesó al cargar. Si no, se usa el peso promedio de la tropa.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            @include('ganaderia._buscar_organizacion', ['campo' => 'cliente_id', 'etiqueta' => 'Cliente', 'ayuda' => 'Opcional. Frigorífico o comprador.'])
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Destino</label>
+                            <input type="text" name="destino" class="form-control form-control-lg" value="{{ old('destino') }}" maxlength="200">
+                            <div class="form-text">Opcional. Localidad o planta.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= CAMBIO DE CATEGORÍA ================= --}}
+                <div data-tipos="cambio_categoria" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold">Categoría nueva <span class="text-danger">*</span></label>
+                            <select name="categoria_nueva_id" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($categorias as $c)
+                                    <option value="{{ $c->id }}" @selected((string) old('categoria_nueva_id') === (string) $c->id)>{{ $c->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Por ejemplo, de Ternero a Novillito.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas</label>
+                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric" placeholder="Toda la tropa">
+                            <div class="form-text">Vacío = cambia toda la tropa. Si es una parte, se forma una tropa nueva.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= AJUSTE ================= --}}
+                <div data-tipos="ajuste" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Cabezas (+ o −)</label>
+                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" step="1" inputmode="numeric" placeholder="Ej.: -2">
+                            <div class="form-text">Positivo suma, negativo resta. Dejalo vacío si solo corregís kilos.</div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold">Kilos (+ o −)</label>
+                            <input type="number" name="kilos" class="form-control form-control-lg" value="{{ old('kilos') }}" step="0.01" inputmode="decimal" placeholder="Ej.: 350">
+                            <div class="form-text">Para corregir el peso de la tropa.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Transporte y documento (ingreso y salida) --}}
+                <div data-tipos="ingreso salida" class="bloque">
+                    <button type="button" class="btn btn-outline-secondary btn-sm w-100 d-flex justify-content-between align-items-center"
+                            data-bs-toggle="collapse" data-bs-target="#datosTransporte" aria-expanded="false">
+                        <span><i class="fa-solid fa-truck me-1"></i> Consignatario, transporte y documento</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse mt-2" id="datosTransporte">
+                        <div class="p-3 border rounded-4 bg-light">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    @include('ganaderia._buscar_organizacion', ['campo' => 'consignatario_id', 'etiqueta' => 'Consignatario', 'ayuda' => 'Opcional. Quien intermedia la operación.'])
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label fw-semibold">Transportista</label>
+                                    <input type="text" name="transportista" class="form-control form-control-lg" value="{{ old('transportista') }}" maxlength="100">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label fw-semibold">Patente</label>
+                                    <input type="text" name="patente" class="form-control form-control-lg" value="{{ old('patente') }}" maxlength="50" style="text-transform: uppercase">
+                                </div>
+                                <div class="col-5 col-md-4">
+                                    <label class="form-label fw-semibold">Documento</label>
+                                    <select name="documento_tipo" class="form-select form-select-lg">
+                                        <option value="">—</option>
+                                        @foreach ($documentos as $doc)
+                                            <option value="{{ $doc }}" @selected(old('documento_tipo') === $doc)>{{ $doc }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-7 col-md-8">
+                                    <label class="form-label fw-semibold">Número</label>
+                                    <input type="text" name="documento_numero" class="form-control form-control-lg" value="{{ old('documento_numero') }}" maxlength="60">
+                                    <div class="form-text">Número de remito, DTE, guía o factura.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Observación (siempre) --}}
+                <div class="bloque">
+                    <label class="form-label fw-semibold" id="labelObservacion">Observación</label>
+                    <textarea name="observacion" class="form-control" rows="2" maxlength="2000">{{ old('observacion') }}</textarea>
+                    <div class="form-text" id="ayudaObservacion">Opcional. Cualquier dato que ayude a entender el movimiento.</div>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-lg w-100 mt-3 btn-mat">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Guardar movimiento
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .carga-wrap { max-width: 900px; margin: 0 auto; }
+    .tipo-btn { padding: 12px 6px; font-weight: 700; border-radius: 12px; }
+    .bloque { margin-top: 18px; }
+    [data-tipos][hidden], [data-origen][hidden] { display: none !important; }
+    .info-tropa { border: 1px solid #badcc4; background: #edf8f0; border-radius: 12px; padding: 10px 14px; font-size: .95rem; }
+    .org-buscador .org-resultados { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: 260px; overflow-y: auto; }
+    .org-buscador .org-limpiar { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #6c757d; }
+    [data-bs-toggle="collapse"] .fa-chevron-down { transition: transform .2s ease; }
+    [data-bs-toggle="collapse"][aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('form-movimiento');
+    const radios = form.querySelectorAll('input[name="tipo"]');
+    const ayudaTipo = document.getElementById('ayudaTipo');
+    const formato = (v, d = 0) => Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    // ---------- Mostrar solo los campos del tipo elegido ----------
+    // Los campos de los bloques ocultos se deshabilitan: así no se envían
+    // (varios bloques usan el mismo nombre de campo, por ejemplo "cabezas").
+    function aplicarTipo() {
+        const tipo = form.querySelector('input[name="tipo"]:checked')?.value;
+        form.querySelectorAll('[data-tipos]').forEach(function (bloque) {
+            const visible = bloque.dataset.tipos.split(' ').includes(tipo);
+            bloque.hidden = !visible;
+            bloque.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !visible; });
+        });
+
+        const label = form.querySelector('label[for="tipo_' + tipo + '"]');
+        ayudaTipo.textContent = label ? label.dataset.ayuda : '';
+
+        const esAjuste = tipo === 'ajuste';
+        document.getElementById('labelObservacion').innerHTML = esAjuste ? 'Motivo del ajuste <span class="text-danger">*</span>' : 'Observación';
+        document.getElementById('ayudaObservacion').textContent = esAjuste
+            ? 'Obligatorio. Explicá por qué se corrige: recuento, error de carga, etc.'
+            : 'Opcional. Cualquier dato que ayude a entender el movimiento.';
+
+        aplicarOrigen();
+        mostrarTropa();
+    }
+    radios.forEach(r => r.addEventListener('change', aplicarTipo));
+
+    // ---------- Ingreso: campos según el origen ----------
+    const origen = document.getElementById('origenIngreso');
+    function aplicarOrigen() {
+        const tipo = form.querySelector('input[name="tipo"]:checked')?.value;
+        form.querySelectorAll('[data-origen]').forEach(function (bloque) {
+            const visible = tipo === 'ingreso' && bloque.dataset.origen === origen.value;
+            bloque.hidden = !visible;
+            bloque.querySelectorAll('input').forEach(el => { el.disabled = !visible; });
+        });
+    }
+    origen.addEventListener('change', aplicarOrigen);
+
+    // ---------- Ingreso: depósitos del establecimiento elegido ----------
+    const selEst = document.getElementById('establecimientoIngreso');
+    const selDep = document.getElementById('depositoIngreso');
+    const opcionesDep = Array.from(selDep.querySelectorAll('option[data-establecimiento]'));
+
+    function filtrarDepositos() {
+        const actual = selDep.value;
+        selDep.innerHTML = '';
+        const vacio = document.createElement('option');
+        vacio.value = '';
+        vacio.textContent = selEst.value ? 'Seleccionar…' : 'Elegí primero el establecimiento…';
+        selDep.appendChild(vacio);
+        opcionesDep.filter(o => o.dataset.establecimiento === selEst.value).forEach(o => selDep.appendChild(o));
+        selDep.value = opcionesDep.some(o => o.value === actual && o.dataset.establecimiento === selEst.value) ? actual : '';
+        if (selDep.options.length === 2) selDep.selectedIndex = 1;   // un solo depósito: se elige solo
+    }
+    // Si se vuelve con un error de validación, se recupera el establecimiento del depósito elegido
+    const depElegido = opcionesDep.find(o => o.selected);
+    if (depElegido) selEst.value = depElegido.dataset.establecimiento;
+    selEst.addEventListener('change', filtrarDepositos);
+    filtrarDepositos();
+    if (depElegido) selDep.value = depElegido.value;
+
+    // ---------- Ingreso: kilos por cabeza ----------
+    const cab = document.getElementById('cabezasIngreso');
+    const kil = document.getElementById('kilosIngreso');
+    const prom = document.getElementById('promedioIngreso');
+    function calcularPromedio() {
+        const c = parseFloat(cab.value), k = parseFloat(kil.value);
+        prom.value = c > 0 && k > 0 ? formato(k / c, 1) + ' kg' : '';
+    }
+    cab.addEventListener('input', calcularPromedio);
+    kil.addEventListener('input', calcularPromedio);
+    calcularPromedio();
+
+    // ---------- Datos de la tropa elegida ----------
+    const selTropa = document.getElementById('tropa_id');
+    const info = document.getElementById('infoTropa');
+    function mostrarTropa() {
+        const o = selTropa.selectedOptions[0];
+        if (!o || !o.value || selTropa.disabled) { info.hidden = true; return; }
+        const c = Number(o.dataset.cabezas), k = Number(o.dataset.kilos);
+        info.innerHTML = '<strong>' + formato(c) + ' cabezas</strong> · ' + formato(k) + ' kg · '
+            + (c > 0 ? formato(k / c, 1) + ' kg por cabeza' : '') + '<br><span class="text-muted">' + o.dataset.detalle + '</span>';
+        info.hidden = false;
+    }
+    selTropa.addEventListener('change', mostrarTropa);
+
+    // ---------- Buscador de organizaciones ----------
+    const urlBuscar = @json(route('ganaderia.organizaciones.buscar'));
+    form.querySelectorAll('[data-org-buscador]').forEach(function (caja) {
+        const texto = caja.querySelector('[data-org-texto]');
+        const oculto = caja.querySelector('[data-org-id]');
+        const lista = caja.querySelector('[data-org-resultados]');
+        const limpiar = caja.querySelector('[data-org-limpiar]');
+        let espera = null;
+
+        const elegir = function (id, nombre) {
+            oculto.value = id; texto.value = nombre; lista.hidden = true; limpiar.hidden = !id;
+        };
+        limpiar.hidden = !oculto.value;
+
+        texto.addEventListener('input', function () {
+            oculto.value = '';            // si cambia el texto, hay que volver a elegir de la lista
+            limpiar.hidden = true;
+            clearTimeout(espera);
+            const q = texto.value.trim();
+            if (q.length < 2) { lista.hidden = true; return; }
+
+            espera = setTimeout(async function () {
+                const r = await fetch(urlBuscar + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                const datos = r.ok ? await r.json() : [];
+                lista.innerHTML = '';
+                if (!datos.length) {
+                    lista.innerHTML = '<div class="list-group-item text-muted small">Sin resultados</div>';
+                } else {
+                    datos.forEach(function (o) {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'list-group-item list-group-item-action';
+                        b.textContent = o.name;
+                        b.addEventListener('click', () => elegir(o.id, o.name));
+                        lista.appendChild(b);
+                    });
+                }
+                lista.hidden = false;
+            }, 250);
+        });
+
+        limpiar.addEventListener('click', () => { elegir('', ''); texto.focus(); });
+        document.addEventListener('click', e => { if (!caja.contains(e.target)) lista.hidden = true; });
+        // Texto escrito pero sin elegir de la lista: se limpia para no confundir
+        texto.addEventListener('blur', () => setTimeout(() => { if (!oculto.value) texto.value = ''; }, 400));
+    });
+
+    aplicarTipo();
+});
+</script>
+@endsection

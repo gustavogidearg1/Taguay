@@ -1,0 +1,358 @@
+<?php
+
+namespace App\Services\Ganaderia;
+
+use App\Models\Deposito;
+use App\Models\HaciendaMovimiento;
+use App\Models\Tropa;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Reglas de negocio del stock de hacienda.
+ *
+ * Idea central: NUNCA se edita una cantidad. Cada hecho (ingreso, muerte, venta, traslado...)
+ * agrega renglones con signo en hacienda_movimientos, y el stock sale de sumarlos.
+ *
+ * - Movimientos que cambian el stock total: ingreso (+), apertura (+), mortandad (−), salida (−), ajuste (±).
+ * - Movimientos que NO lo cambian (dos renglones que se compensan, unidos por "grupo"):
+ *   traslado, división y cambio de categoría.
+ *
+ * Regla de kilos: cuando se mueve o sale una parte de la tropa sin pesarla, se usa el
+ * peso promedio vigente (kilos = cabezas × promedio).
+ */
+class HaciendaService
+{
+    /**
+     * Ingreso de hacienda: crea una tropa nueva y su primer movimiento.
+     * $d: categoria_id, deposito_id, fecha, cabezas, kilos, subtipo (compra|hoteleria|nacimiento),
+     *     tenencia, propietario_id, nombre, vendedor_id, consignatario_id, transportista, patente,
+     *     documento_tipo, documento_numero, observacion, origen_carga
+     */
+    public function ingreso(array $d, ?int $userId, string $tipo = 'ingreso'): Tropa
+    {
+        return DB::transaction(function () use ($d, $userId, $tipo) {
+            $deposito = Deposito::findOrFail($d['deposito_id']);
+
+            $tropa = Tropa::create([
+                'codigo' => Tropa::siguienteCodigo(),
+                'nombre' => $d['nombre'] ?? null,
+                'categoria_id' => $d['categoria_id'],
+                'tenencia' => $d['tenencia'] ?? 'propia',
+                'propietario_id' => ($d['tenencia'] ?? 'propia') === 'terceros' ? ($d['propietario_id'] ?? null) : null,
+                'establecimiento_id' => $deposito->establecimiento_id,
+                'deposito_id' => $deposito->id,
+                'fecha_alta' => $d['fecha'],
+                'origen' => $tipo === 'apertura' ? 'apertura' : ($d['subtipo'] ?? 'compra'),
+                'estado' => 'activa',
+                'partida_finnegans' => $d['partida_finnegans'] ?? null,
+                'observacion' => $d['observacion_tropa'] ?? null,
+                'created_by' => $userId,
+            ]);
+
+            $this->renglon($tropa, $tipo, (int) $d['cabezas'], (float) ($d['kilos'] ?? 0), $d['fecha'], $userId, [
+                'subtipo' => $tipo === 'apertura' ? null : ($d['subtipo'] ?? 'compra'),
+                'vendedor_id' => $d['vendedor_id'] ?? null,
+                'consignatario_id' => $d['consignatario_id'] ?? null,
+                'transportista' => $d['transportista'] ?? null,
+                'patente' => $d['patente'] ?? null,
+                'documento_tipo' => $d['documento_tipo'] ?? null,
+                'documento_numero' => $d['documento_numero'] ?? null,
+                'observacion' => $d['observacion'] ?? null,
+                'origen_carga' => $d['origen_carga'] ?? 'campo',
+            ]);
+
+            return $tropa;
+        });
+    }
+
+    /** Mortandad: resta cabezas (y sus kilos al peso promedio). */
+    public function mortandad(Tropa $tropa, int $cabezas, string $fecha, ?int $causaId, ?string $observacion, ?int $userId, string $origen = 'campo'): HaciendaMovimiento
+    {
+        return DB::transaction(function () use ($tropa, $cabezas, $fecha, $causaId, $observacion, $userId, $origen) {
+            $this->validarDisponible($tropa, $cabezas);
+            $kilos = $this->kilosEstimados($tropa, $cabezas, $tropa->cabezas());
+
+            $mov = $this->renglon($tropa, 'mortandad', -$cabezas, -$kilos, $fecha, $userId, [
+                'causa_mortandad_id' => $causaId,
+                'observacion' => $observacion,
+                'origen_carga' => $origen,
+            ]);
+
+            $this->actualizarEstado($tropa);
+            return $mov;
+        });
+    }
+
+    /**
+     * Salida / venta: resta cabezas. Si se informan los kilos reales (pesada de carga) se usan;
+     * si no, se estiman con el peso promedio.
+     */
+    public function salida(Tropa $tropa, array $d, ?int $userId): HaciendaMovimiento
+    {
+        return DB::transaction(function () use ($tropa, $d, $userId) {
+            $cabezas = (int) $d['cabezas'];
+            $this->validarDisponible($tropa, $cabezas);
+
+            $total = $tropa->cabezas();
+            $grupo = null;
+
+            if (! empty($d['kilos'])) {
+                // Hay pesada real: ese peso "manda". Antes de la salida se corrige el peso de la tropa
+                // con un ajuste (lo que engordó o perdió respecto de los libros), así nunca quedan
+                // kilos sueltos en una tropa sin cabezas.
+                $kilos = (float) $d['kilos'];
+                $diferencia = round(($kilos / $cabezas) * $total - $tropa->kilos(), 2);
+
+                if (abs($diferencia) >= 0.01) {
+                    $grupo = (string) Str::uuid();
+                    $this->renglon($tropa, 'ajuste', 0, $diferencia, $d['fecha'], $userId, [
+                        'grupo' => $grupo,
+                        'subtipo' => 'peso',
+                        'observacion' => 'Ajuste de peso por la pesada de la salida (' . number_format($kilos / $cabezas, 1, ',', '.') . ' kg por cabeza).',
+                        'origen_carga' => $d['origen_carga'] ?? 'campo',
+                    ]);
+                }
+            } else {
+                $kilos = $this->kilosEstimados($tropa, $cabezas, $total);
+            }
+
+            $mov = $this->renglon($tropa, 'salida', -$cabezas, -$kilos, $d['fecha'], $userId, [
+                'grupo' => $grupo,
+                'subtipo' => $d['subtipo'] ?? null,
+                'cliente_id' => $d['cliente_id'] ?? null,
+                'consignatario_id' => $d['consignatario_id'] ?? null,
+                'transportista' => $d['transportista'] ?? null,
+                'patente' => $d['patente'] ?? null,
+                'destino' => $d['destino'] ?? null,
+                'documento_tipo' => $d['documento_tipo'] ?? null,
+                'documento_numero' => $d['documento_numero'] ?? null,
+                'observacion' => $d['observacion'] ?? null,
+                'origen_carga' => $d['origen_carga'] ?? 'campo',
+            ]);
+
+            $this->actualizarEstado($tropa);
+            return $mov;
+        });
+    }
+
+    /** Ajuste: corrige cabezas y/o kilos (con signo). El motivo es obligatorio. */
+    public function ajuste(Tropa $tropa, int $cabezas, float $kilos, string $fecha, string $motivo, ?int $userId, string $origen = 'administracion'): HaciendaMovimiento
+    {
+        return DB::transaction(function () use ($tropa, $cabezas, $kilos, $fecha, $motivo, $userId, $origen) {
+            if ($cabezas < 0) {
+                $this->validarDisponible($tropa, abs($cabezas));
+            }
+
+            $mov = $this->renglon($tropa, 'ajuste', $cabezas, $kilos, $fecha, $userId, [
+                'observacion' => $motivo,
+                'origen_carga' => $origen,
+            ]);
+
+            $this->actualizarEstado($tropa);
+            return $mov;
+        });
+    }
+
+    /**
+     * Traslado a otro depósito.
+     * - Toda la tropa: se mueve la misma tropa (dos renglones que se compensan).
+     * - Una parte: se DIVIDE; los animales que se van forman una tropa nueva en el destino.
+     * Devuelve la tropa que quedó en el destino.
+     */
+    public function trasladar(Tropa $tropa, int $depositoDestinoId, ?int $cabezas, string $fecha, ?string $observacion, ?int $userId, string $origen = 'campo'): Tropa
+    {
+        return DB::transaction(function () use ($tropa, $depositoDestinoId, $cabezas, $fecha, $observacion, $userId, $origen) {
+            $destino = Deposito::findOrFail($depositoDestinoId);
+            $total = $tropa->cabezas();
+            $cabezas = $cabezas ?: $total;
+
+            if ($destino->id === $tropa->deposito_id) {
+                throw ValidationException::withMessages(['deposito_destino_id' => 'La tropa ya está en ese depósito.']);
+            }
+            $this->validarDisponible($tropa, $cabezas);
+
+            $kilos = $this->kilosEstimados($tropa, $cabezas, $total);
+            $grupo = (string) Str::uuid();
+            $extra = ['grupo' => $grupo, 'observacion' => $observacion, 'origen_carga' => $origen];
+
+            if ($cabezas === $total) {
+                // Toda la tropa: sale del depósito actual y entra al nuevo
+                $this->renglon($tropa, 'traslado', -$cabezas, -$kilos, $fecha, $userId, $extra);
+                $tropa->update(['establecimiento_id' => $destino->establecimiento_id, 'deposito_id' => $destino->id, 'updated_by' => $userId]);
+                $this->renglon($tropa, 'traslado', $cabezas, $kilos, $fecha, $userId, $extra);
+
+                return $tropa;
+            }
+
+            // Una parte: división
+            $nueva = $this->tropaHija($tropa, $fecha, $userId, ['establecimiento_id' => $destino->establecimiento_id, 'deposito_id' => $destino->id]);
+
+            $this->renglon($tropa, 'division', -$cabezas, -$kilos, $fecha, $userId, $extra + ['tropa_relacionada_id' => $nueva->id]);
+            $this->renglon($nueva, 'division', $cabezas, $kilos, $fecha, $userId, $extra + ['tropa_relacionada_id' => $tropa->id]);
+
+            return $nueva;
+        });
+    }
+
+    /**
+     * Cambio de categoría (por ejemplo, Ternero → Novillito).
+     * - Toda la tropa: cambia la categoría de la tropa.
+     * - Una parte: esos animales pasan a una tropa nueva con la categoría nueva, en el mismo depósito.
+     */
+    public function cambiarCategoria(Tropa $tropa, int $categoriaNuevaId, ?int $cabezas, string $fecha, ?string $observacion, ?int $userId, string $origen = 'campo'): Tropa
+    {
+        return DB::transaction(function () use ($tropa, $categoriaNuevaId, $cabezas, $fecha, $observacion, $userId, $origen) {
+            $total = $tropa->cabezas();
+            $cabezas = $cabezas ?: $total;
+
+            if ($categoriaNuevaId === (int) $tropa->categoria_id) {
+                throw ValidationException::withMessages(['categoria_nueva_id' => 'La tropa ya es de esa categoría.']);
+            }
+            $this->validarDisponible($tropa, $cabezas);
+
+            $kilos = $this->kilosEstimados($tropa, $cabezas, $total);
+            $grupo = (string) Str::uuid();
+            $extra = ['grupo' => $grupo, 'observacion' => $observacion, 'origen_carga' => $origen];
+
+            if ($cabezas === $total) {
+                $this->renglon($tropa, 'cambio_categoria', -$cabezas, -$kilos, $fecha, $userId, $extra);
+                $tropa->update(['categoria_id' => $categoriaNuevaId, 'updated_by' => $userId]);
+                $this->renglon($tropa, 'cambio_categoria', $cabezas, $kilos, $fecha, $userId, $extra);
+
+                return $tropa;
+            }
+
+            $nueva = $this->tropaHija($tropa, $fecha, $userId, ['categoria_id' => $categoriaNuevaId]);
+
+            $this->renglon($tropa, 'cambio_categoria', -$cabezas, -$kilos, $fecha, $userId, $extra + ['tropa_relacionada_id' => $nueva->id]);
+            $this->renglon($nueva, 'cambio_categoria', $cabezas, $kilos, $fecha, $userId, $extra + ['tropa_relacionada_id' => $tropa->id]);
+
+            return $nueva;
+        });
+    }
+
+    /**
+     * Elimina un movimiento (y su renglón compañero si es de dos renglones).
+     * Solo se permite si es lo ÚLTIMO que le pasó a la(s) tropa(s) involucrada(s):
+     * así nunca queda un historial inconsistente.
+     */
+    public function eliminar(HaciendaMovimiento $mov): void
+    {
+        DB::transaction(function () use ($mov) {
+            $renglones = $mov->grupo
+                ? HaciendaMovimiento::where('grupo', $mov->grupo)->orderBy('id')->get()
+                : collect([$mov]);
+
+            foreach ($renglones->groupBy('tropa_id') as $tropaId => $delaTropa) {
+                $hayPosteriores = HaciendaMovimiento::where('tropa_id', $tropaId)
+                    ->where('id', '>', $delaTropa->max('id'))
+                    ->exists();
+
+                if ($hayPosteriores) {
+                    throw ValidationException::withMessages([
+                        'movimiento' => 'No se puede eliminar: la tropa tiene movimientos posteriores. Eliminá primero los más recientes.',
+                    ]);
+                }
+            }
+
+            $tropas = Tropa::whereIn('id', $renglones->pluck('tropa_id')->unique())->get()->keyBy('id');
+
+            // Si el movimiento es de dos renglones sobre la MISMA tropa, hay que volver al estado anterior
+            if ($mov->grupo && $tropas->count() === 1) {
+                $tropa = $tropas->first();
+                $salida = $renglones->firstWhere('cabezas', '<', 0);
+                if ($salida && $mov->tipo === 'traslado') {
+                    $tropa->update(['establecimiento_id' => $salida->establecimiento_id, 'deposito_id' => $salida->deposito_id]);
+                }
+                if ($salida && $mov->tipo === 'cambio_categoria') {
+                    $tropa->update(['categoria_id' => $salida->categoria_id]);
+                }
+            }
+
+            HaciendaMovimiento::whereIn('id', $renglones->pluck('id'))->delete();
+
+            foreach ($tropas as $tropa) {
+                // Tropa que quedó sin ningún movimiento (ingreso eliminado o tropa hija de una división): se borra
+                if (! $tropa->movimientos()->exists()) {
+                    $tropa->delete();
+                    continue;
+                }
+                $this->actualizarEstado($tropa);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    //  Ayudantes
+    // ------------------------------------------------------------------
+
+    /** Agrega un renglón al libro, en la ubicación y categoría ACTUALES de la tropa. */
+    private function renglon(Tropa $tropa, string $tipo, int $cabezas, float $kilos, string $fecha, ?int $userId, array $extra = []): HaciendaMovimiento
+    {
+        return HaciendaMovimiento::create(array_merge([
+            'tropa_id' => $tropa->id,
+            'tipo' => $tipo,
+            'fecha' => $fecha,
+            'cabezas' => $cabezas,
+            'kilos' => $kilos,
+            'categoria_id' => $tropa->categoria_id,
+            'establecimiento_id' => $tropa->establecimiento_id,
+            'deposito_id' => $tropa->deposito_id,
+            'user_id' => $userId,
+        ], $extra));
+    }
+
+    /**
+     * Kilos que representan N cabezas al peso promedio vigente.
+     * Si se va toda la tropa, se llevan todos los kilos (sin dejar centavos por redondeo).
+     */
+    private function kilosEstimados(Tropa $tropa, int $cabezas, int $total): float
+    {
+        return $cabezas === $total ? $tropa->kilos() : round($cabezas * $tropa->pesoPromedio(), 2);
+    }
+
+    /** Tropa nueva que nace de otra (división o cambio de categoría parcial). */
+    private function tropaHija(Tropa $origen, string $fecha, ?int $userId, array $cambios): Tropa
+    {
+        return Tropa::create(array_merge([
+            'codigo' => Tropa::siguienteCodigo(),
+            'nombre' => null,
+            'categoria_id' => $origen->categoria_id,
+            'tenencia' => $origen->tenencia,
+            'propietario_id' => $origen->propietario_id,
+            'establecimiento_id' => $origen->establecimiento_id,
+            'deposito_id' => $origen->deposito_id,
+            'fecha_alta' => $fecha,
+            'origen' => 'division',
+            'estado' => 'activa',
+            'partida_finnegans' => $origen->partida_finnegans,
+            'observacion' => "Se formó a partir de la tropa {$origen->codigo}.",
+            'created_by' => $userId,
+        ], $cambios));
+    }
+
+    private function validarDisponible(Tropa $tropa, int $cabezas): void
+    {
+        $disponibles = $tropa->cabezas();
+
+        if ($cabezas <= 0) {
+            throw ValidationException::withMessages(['cabezas' => 'La cantidad de cabezas tiene que ser mayor a cero.']);
+        }
+        if ($cabezas > $disponibles) {
+            throw ValidationException::withMessages([
+                'cabezas' => "La tropa {$tropa->codigo} tiene {$disponibles} cabezas: no se pueden mover {$cabezas}.",
+            ]);
+        }
+    }
+
+    /** Una tropa sin cabezas queda "cerrada" (deja de aparecer en las listas de carga). */
+    private function actualizarEstado(Tropa $tropa): void
+    {
+        $estado = $tropa->cabezas() > 0 ? 'activa' : 'cerrada';
+        if ($tropa->estado !== $estado) {
+            $tropa->update(['estado' => $estado]);
+        }
+    }
+}

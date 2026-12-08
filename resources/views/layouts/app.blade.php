@@ -185,8 +185,31 @@
                 </a>
                 <ul class="dropdown-menu">
                     <li>
-                        <a class="dropdown-item" href="{{ route('haciendas.index') }}">
-                            <i class="fa-solid fa-warehouse me-2"></i> Haciendas
+                        <a class="dropdown-item fw-semibold" href="{{ route('ganaderia.movimientos.create') }}">
+                            <i class="fa-solid fa-plus me-2 text-success"></i> Cargar movimiento
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.stock') }}">
+                            <i class="fa-solid fa-cow me-2"></i> Stock de hacienda
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.tropas.index') }}">
+                            <i class="fa-solid fa-layer-group me-2"></i> Tropas
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.movimientos.index') }}">
+                            <i class="fa-solid fa-list-check me-2"></i> Movimientos
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        {{-- Registros anteriores al módulo de tropas (solo consulta) --}}
+                        <a class="dropdown-item text-muted" href="{{ route('haciendas.index') }}">
+                            <i class="fa-solid fa-warehouse me-2"></i> Haciendas (historial)
                         </a>
                     </li>
                 </ul>
@@ -283,6 +306,31 @@
                                                         </a>
                                                         <a class="dropdown-item" href="{{ route('rindes.index') }}">
                                                             <i class="fa-solid fa-chart-column me-2"></i> Rindes
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {{-- GANADERÍA --}}
+                                            <div class="accordion-item">
+                                                <h2 class="accordion-header" id="abmGanaderiaHead">
+                                                    <button class="accordion-button collapsed py-2" type="button"
+                                                        data-bs-toggle="collapse" data-bs-target="#abmGanaderia"
+                                                        aria-expanded="false" aria-controls="abmGanaderia">
+                                                        <i class="fa-solid fa-cow me-2"></i> Ganadería
+                                                    </button>
+                                                </h2>
+                                                <div id="abmGanaderia" class="accordion-collapse collapse"
+                                                    aria-labelledby="abmGanaderiaHead" data-bs-parent="#abmAccordion">
+                                                    <div class="accordion-body py-2 px-0">
+                                                        <a class="dropdown-item" href="{{ route('ganaderia.categorias.index') }}">
+                                                            <i class="fa-solid fa-tags me-2"></i> Categorías de hacienda
+                                                        </a>
+                                                        <a class="dropdown-item" href="{{ route('ganaderia.depositos.index') }}">
+                                                            <i class="fa-solid fa-warehouse me-2"></i> Depósitos
+                                                        </a>
+                                                        <a class="dropdown-item" href="{{ route('ganaderia.causas-mortandad.index') }}">
+                                                            <i class="fa-solid fa-skull me-2"></i> Causas de mortandad
                                                         </a>
                                                     </div>
                                                 </div>

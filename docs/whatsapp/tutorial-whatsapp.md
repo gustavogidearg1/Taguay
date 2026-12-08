@@ -189,6 +189,8 @@ Todo queda registrado en `storage/logs/whatsapp-AAAA-MM-DD.log` (se ve desde el 
 
 ## Problemas frecuentes
 
+> **A mí me responde, pero a otro teléfono no.** Con el **número de prueba**, Meta solo deja enviar mensajes a los teléfonos de la lista **"Para"** (máximo 5), y cada uno se confirma con un código que le llega por WhatsApp. Además, el teléfono tiene que estar cargado en un usuario **Agrícola** de Taguay (*Usuarios → Teléfono WhatsApp*). Con la línea propia de producción, la lista de Meta desaparece y solo queda el control de Taguay.
+
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | "Verificar y guardar" falla en Meta | El verify token no coincide, o la caché vieja | Revisá el `.env`, abrí `limpiarcache.php` y probá el *control rápido* del paso 8 |

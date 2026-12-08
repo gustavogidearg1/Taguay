@@ -25,3 +25,8 @@ yarn-error.log
 # Artefactos que no deben versionarse
 /vendor.zip
 /*.sql
+
+# Datos reales de Finnegans (importes y terceros): no se suben al repositorio
+/docs/Ganaderia/*.xlsx
+/docs/Ganaderia/*.zip
+/docs/Ganaderia/*.pbix

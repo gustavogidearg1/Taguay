@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Http\Controllers\Ganaderia;
+
+use App\Http\Controllers\Controller;
+use App\Mail\IngresoHaciendaMail;
+use App\Models\Categoria;
+use App\Models\CausaMortandad;
+use App\Models\Deposito;
+use App\Models\Establecimiento;
+use App\Models\HaciendaMovimiento;
+use App\Models\Organizacion;
+use App\Models\Tropa;
+use App\Services\Ganaderia\HaciendaService;
+use App\Support\Ganaderia;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+
+/**
+ * Movimientos de hacienda: la carga (ingreso, traslado, mortandad, salida, cambio de categoría, ajuste)
+ * y el listado. Las reglas de stock están en App\Services\Ganaderia\HaciendaService.
+ */
+class MovimientoController extends Controller
+{
+    public function __construct(private HaciendaService $hacienda)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $tipo = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS) ? $request->input('tipo') : null;
+
+        $movimientos = HaciendaMovimiento::with(['tropa', 'categoria', 'establecimiento', 'deposito', 'causaMortandad', 'cliente', 'vendedor', 'user'])
+            ->when($tipo, fn ($q) => $q->where('tipo', $tipo))
+            ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->where('establecimiento_id', $v))
+            ->when($request->input('desde'), fn ($q, $v) => $q->whereDate('fecha', '>=', $v))
+            ->when($request->input('hasta'), fn ($q, $v) => $q->whereDate('fecha', '<=', $v))
+            ->orderByDesc('fecha')->orderByDesc('id')
+            ->paginate(30)
+            ->withQueryString();
+
+        return view('ganaderia.movimientos.index', [
+            'movimientos' => $movimientos,
+            'tipo' => $tipo,
+            'tipos' => Ganaderia::TIPOS,
+            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
+        ]);
+    }
+
+    public function create(Request $request)
+    {
+        // Tropas activas con su stock, para mostrar "cuánto hay" al elegirlas
+        $saldos = DB::table('hacienda_movimientos')->selectRaw('tropa_id, SUM(cabezas) as cabezas, SUM(kilos) as kilos')->groupBy('tropa_id');
+
+        $tropas = Tropa::with(['categoria', 'establecimiento', 'deposito'])
+            ->leftJoinSub($saldos, 's', 's.tropa_id', '=', 'tropas.id')
+            ->select('tropas.*', DB::raw('COALESCE(s.cabezas, 0) as cabezas_actuales'), DB::raw('COALESCE(s.kilos, 0) as kilos_actuales'))
+            ->where('tropas.estado', 'activa')
+            ->orderBy('tropas.codigo')
+            ->get();
+
+        $tipoInicial = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS_CARGA) ? $request->input('tipo') : 'ingreso';
+        if ($request->filled('tropa') && $tipoInicial === 'ingreso') {
+            $tipoInicial = 'traslado';   // si viene desde la ficha de una tropa, no es un ingreso
+        }
+
+        return view('ganaderia.movimientos.create', [
+            'tipos' => Ganaderia::TIPOS_CARGA,
+            'tipoInicial' => old('tipo', $tipoInicial),
+            'tropaInicial' => old('tropa_id', $request->input('tropa')),
+            'tropas' => $tropas,
+            'categorias' => Categoria::activas()->get(),
+            'establecimientos' => Establecimiento::whereHas('depositos', fn ($q) => $q->where('activo', true))->orderBy('nombre')->get(),
+            'depositos' => Deposito::with('establecimiento')->where('activo', true)->orderBy('nombre')->get(),
+            'causas' => CausaMortandad::where('activo', true)->orderBy('orden')->orderBy('nombre')->get(),
+            'origenes' => Ganaderia::ORIGENES_INGRESO,
+            'tiposSalida' => Ganaderia::TIPOS_SALIDA,
+            'documentos' => Ganaderia::DOCUMENTOS,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $tipo = $request->input('tipo');
+        $userId = $request->user()->id;
+        $origen = $request->user()->hasRole('admin') ? 'administracion' : 'campo';
+
+        $request->validate([
+            'tipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_CARGA))],
+            'fecha' => ['required', 'date', 'before_or_equal:today'],
+        ], [
+            'fecha.before_or_equal' => 'La fecha no puede ser posterior a hoy.',
+        ]);
+
+        $comunes = [
+            'transportista' => ['nullable', 'string', 'max:100'],
+            'patente' => ['nullable', 'string', 'max:50'],
+            'documento_tipo' => ['nullable', Rule::in(Ganaderia::DOCUMENTOS)],
+            'documento_numero' => ['nullable', 'string', 'max:60'],
+            'observacion' => ['nullable', 'string', 'max:2000'],
+        ];
+        $reglaTropa = ['required', Rule::exists('tropas', 'id')->where('estado', 'activa')];
+        $mensajes = [
+            'tropa_id.required' => 'Elegí la tropa.',
+            'cabezas.required' => 'Indicá la cantidad de cabezas.',
+            'deposito_id.required' => 'Elegí el depósito.',
+            'categoria_id.required' => 'Elegí la categoría.',
+            'propietario_id.required_if' => 'En hotelería hay que indicar de quién es la hacienda.',
+            'observacion.required' => 'En un ajuste hay que explicar el motivo.',
+        ];
+
+        switch ($tipo) {
+            case 'ingreso':
+                $d = $request->validate($comunes + [
+                    'subtipo' => ['required', Rule::in(array_keys(Ganaderia::ORIGENES_INGRESO))],
+                    'categoria_id' => ['required', 'exists:categorias,id'],
+                    'deposito_id' => ['required', Rule::exists('depositos', 'id')->where('activo', true)],
+                    'cabezas' => ['required', 'integer', 'min:1', 'max:1000000'],
+                    'kilos' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+                    'nombre' => ['nullable', 'string', 'max:100'],
+                    'propietario_id' => ['nullable', 'required_if:subtipo,hoteleria', 'exists:organizaciones,id'],
+                    'vendedor_id' => ['nullable', 'exists:organizaciones,id'],
+                    'consignatario_id' => ['nullable', 'exists:organizaciones,id'],
+                ], $mensajes);
+
+                $d['fecha'] = $request->input('fecha');
+                $d['tenencia'] = $d['subtipo'] === 'hoteleria' ? 'terceros' : 'propia';
+                $d['origen_carga'] = $origen;
+
+                $tropa = $this->hacienda->ingreso($d, $userId);
+                $this->avisarIngreso($tropa, $request);
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)
+                    ->with('success', "Ingreso registrado: se creó la tropa {$tropa->codigo} con {$d['cabezas']} cabezas.");
+
+            case 'traslado':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'deposito_destino_id' => ['required', Rule::exists('depositos', 'id')->where('activo', true)],
+                    'cabezas' => ['nullable', 'integer', 'min:1'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + ['deposito_destino_id.required' => 'Elegí el depósito de destino.']);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $destino = $this->hacienda->trasladar($tropa, (int) $d['deposito_destino_id'], $d['cabezas'] ?? null, $request->input('fecha'), $d['observacion'] ?? null, $userId, $origen);
+
+                $mensaje = $destino->is($tropa)
+                    ? "Traslado registrado: la tropa {$tropa->codigo} ahora está en {$destino->deposito->nombre}."
+                    : "Traslado registrado: {$d['cabezas']} cabezas de {$tropa->codigo} formaron la tropa {$destino->codigo}.";
+
+                return redirect()->route('ganaderia.tropas.show', $destino)->with('success', $mensaje);
+
+            case 'mortandad':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'cabezas' => ['required', 'integer', 'min:1'],
+                    'causa_mortandad_id' => ['required', 'exists:causas_mortandad,id'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + ['causa_mortandad_id.required' => 'Elegí la causa.']);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $this->hacienda->mortandad($tropa, (int) $d['cabezas'], $request->input('fecha'), (int) $d['causa_mortandad_id'], $d['observacion'] ?? null, $userId, $origen);
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Mortandad registrada: {$d['cabezas']} cabezas en la tropa {$tropa->codigo}.");
+
+            case 'salida':
+                $d = $request->validate($comunes + [
+                    'tropa_id' => $reglaTropa,
+                    'subtipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_SALIDA))],
+                    'cabezas' => ['required', 'integer', 'min:1'],
+                    'kilos' => ['nullable', 'numeric', 'min:1', 'max:999999999'],
+                    'cliente_id' => ['nullable', 'exists:organizaciones,id'],
+                    'consignatario_id' => ['nullable', 'exists:organizaciones,id'],
+                    'destino' => ['nullable', 'string', 'max:200'],
+                ], $mensajes + ['subtipo.required' => 'Elegí el tipo de salida.']);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $d['fecha'] = $request->input('fecha');
+                $d['origen_carga'] = $origen;
+                $this->hacienda->salida($tropa, $d, $userId);
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Salida registrada: {$d['cabezas']} cabezas de la tropa {$tropa->codigo}.");
+
+            case 'cambio_categoria':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'categoria_nueva_id' => ['required', 'exists:categorias,id'],
+                    'cabezas' => ['nullable', 'integer', 'min:1'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + ['categoria_nueva_id.required' => 'Elegí la categoría nueva.']);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $resultado = $this->hacienda->cambiarCategoria($tropa, (int) $d['categoria_nueva_id'], $d['cabezas'] ?? null, $request->input('fecha'), $d['observacion'] ?? null, $userId, $origen);
+
+                return redirect()->route('ganaderia.tropas.show', $resultado)->with('success', "Cambio de categoría registrado en la tropa {$resultado->codigo}.");
+
+            case 'ajuste':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'cabezas' => ['nullable', 'integer', 'between:-1000000,1000000'],
+                    'kilos' => ['nullable', 'numeric', 'between:-999999999,999999999'],
+                    'observacion' => ['required', 'string', 'max:2000'],
+                ], $mensajes);
+
+                if ((int) ($d['cabezas'] ?? 0) === 0 && (float) ($d['kilos'] ?? 0) == 0.0) {
+                    return back()->withInput()->withErrors(['cabezas' => 'Indicá cuántas cabezas o kilos hay que sumar o restar.']);
+                }
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $this->hacienda->ajuste($tropa, (int) ($d['cabezas'] ?? 0), (float) ($d['kilos'] ?? 0), $request->input('fecha'), $d['observacion'], $userId, $origen);
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Ajuste registrado en la tropa {$tropa->codigo}.");
+        }
+
+        abort(422);
+    }
+
+    /** Solo el administrador (lo controla la ruta). */
+    public function destroy(HaciendaMovimiento $movimiento)
+    {
+        $tropaId = $movimiento->tropa_id;
+        $this->hacienda->eliminar($movimiento);
+
+        $destino = Tropa::find($tropaId)
+            ? redirect()->route('ganaderia.tropas.show', $tropaId)
+            : redirect()->route('ganaderia.tropas.index');
+
+        return $destino->with('success', 'Movimiento eliminado.');
+    }
+
+    /** Buscador de organizaciones (vendedor, consignatario, cliente, propietario): hay miles. */
+    public function buscarOrganizaciones(Request $request)
+    {
+        $q = trim((string) $request->input('q'));
+
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        return response()->json(
+            Organizacion::where('activo', true)
+                ->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('codigo', 'like', "%{$q}%"))
+                ->orderBy('name')
+                ->limit(15)
+                ->get(['id', 'name', 'codigo'])
+        );
+    }
+
+    /** Aviso por mail del ingreso (a quien cargó, con copia a logística), como hacía "Nueva Hacienda". */
+    private function avisarIngreso(Tropa $tropa, Request $request): void
+    {
+        if (! $request->user()?->email) {
+            return;
+        }
+
+        try {
+            Mail::to($request->user()->email)
+                ->cc('logistica@taguay.com.ar')
+                ->send(new IngresoHaciendaMail($tropa));
+        } catch (\Throwable $e) {
+            // Un problema con el correo no debe impedir registrar el ingreso
+            Log::warning('No se pudo enviar el mail de ingreso de hacienda', ['tropa' => $tropa->codigo, 'error' => $e->getMessage()]);
+        }
+    }
+}

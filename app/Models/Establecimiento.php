@@ -7,7 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 class Establecimiento extends Model
 {
     protected $table = 'establecimientos';
-    protected $fillable = ['nombre', 'ubicacion'];
+    protected $fillable = ['nombre', 'ubicacion', 'codfinneg'];
+
+    /** Depósitos ganaderos (potreros / corrales) del establecimiento. */
+    public function depositos()
+    {
+        return $this->hasMany(Deposito::class);
+    }
 
     public function haciendas()
     {

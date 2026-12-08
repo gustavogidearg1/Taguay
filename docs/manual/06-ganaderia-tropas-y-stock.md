@@ -1,0 +1,91 @@
+# Ganadería: tropas, movimientos y stock
+
+El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda hay, de qué categoría, dónde está, de quién es y cuánto pesa**, con el historial de cómo se llegó a ese número.
+
+**Quién lo usa:** usuarios con rol **Ganadero** y el **Administrador**.
+
+## 1. Tres conceptos
+
+| Concepto | Qué es |
+|---|---|
+| **Tropa** | Un grupo de animales que se maneja junto. Tiene un código automático (**T-0001**) y, si se quiere, un nombre. No hay seguimiento animal por animal. |
+| **Depósito** | El potrero, corral o lote donde está la hacienda. Pertenece a un establecimiento y es permanente. |
+| **Movimiento** | Todo lo que le pasa a una tropa: ingreso, traslado, mortandad, salida, cambio de categoría o ajuste. |
+
+**La regla más importante:** las cabezas y los kilos **nunca se editan a mano**. Cambian únicamente cargando movimientos. Así siempre se puede explicar por qué hay la cantidad que hay.
+
+## 2. El menú
+
+**Ganadería →**
+
+| Opción | Para qué |
+|---|---|
+| **Cargar movimiento** | Registrar lo que pasó. Está pensada para el celular. |
+| **Stock de hacienda** | Cuánta hacienda hay, a hoy o a cualquier fecha. |
+| **Tropas** | Listado de tropas y la ficha de cada una, con su historial. |
+| **Movimientos** | Todos los movimientos cargados, con filtros. |
+| Haciendas (historial) | Los registros anteriores a este módulo. Solo consulta. |
+
+## 3. Cargar movimiento
+
+Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo tiene una ayuda debajo.
+
+| Movimiento | Cuándo se usa | Efecto en el stock |
+|---|---|---|
+| **Ingreso** | Entra hacienda: compra, recepción de hotelería o nacimiento | **Suma.** Crea una tropa nueva. |
+| **Traslado** | La tropa (o una parte) cambia de depósito | No cambia el total |
+| **Mortandad** | Mueren animales | **Resta** |
+| **Salida / Venta** | Venta a frigorífico o consignatario, devolución de hotelería, consumo propio | **Resta** |
+| **Cambio de categoría** | Por ejemplo, de Ternero a Novillito | No cambia el total |
+| **Ajuste** | Corregir una diferencia de recuento o de kilos | Suma o resta |
+
+### Datos a tener en cuenta
+
+- **Fecha:** el día en que ocurrió, aunque se cargue después. No puede ser futura.
+- **Ingreso por hotelería:** hay que indicar el **propietario** de la hacienda. La tropa queda como *De terceros*.
+- **Ingreso — kilos totales:** el peso de toda la tropa, ya con el desbaste descontado. Los kilos por cabeza se calculan solos.
+- **Traslado o cambio de categoría de una parte:** si se indican menos cabezas que las de la tropa, esos animales forman una **tropa nueva**. Si se deja vacío, se mueve toda la tropa.
+- **Mortandad:** la **causa** se elige de una lista. El detalle va en la observación.
+- **Salida — kilos reales:** si se pesó al cargar, se pone ese peso. Si no, el sistema usa el peso promedio de la tropa.
+- **Ajuste:** el **motivo es obligatorio**.
+- **Vendedor, cliente, consignatario y propietario:** se buscan escribiendo parte del nombre y se eligen de la lista.
+
+Al cargar un **Ingreso**, el sistema manda un mail a quien lo cargó, con copia a logística.
+
+## 4. Stock de hacienda
+
+Muestra arriba el **total de cabezas y kilos**, cuántas son **propias** y cuántas **de terceros**. Abajo, el detalle por establecimiento: depósito, categoría, tenencia, cabezas, kilos, kilos por cabeza y **carga** (cabezas por hectárea).
+
+- **Fecha:** cambiándola se ve cuánta hacienda había ese día.
+- Se puede filtrar por establecimiento, categoría y tenencia.
+- El botón **Excel** descarga lo que se está viendo.
+
+## 5. La ficha de una tropa
+
+Entrando a una tropa se ve:
+
+- **Cabezas, kilos, kilos por cabeza y mortandad** (cantidad y porcentaje sobre las ingresadas).
+- Categoría, ubicación actual, tenencia y propietario.
+- El **historial**: cada movimiento con su fecha, cantidad, quién lo cargó y cuándo.
+
+Lo único que se edita en la ficha es el **nombre** y la **observación**.
+
+### Eliminar un movimiento (solo Administrador)
+
+Se puede eliminar únicamente el **último** movimiento de la tropa, desde su ficha. El stock vuelve a como estaba antes. Para corregir uno anterior, hay que eliminar primero los posteriores o cargar un **Ajuste**.
+
+## 6. Catálogos (solo Administrador)
+
+En **ABM → Ganadería**:
+
+| Catálogo | Para qué |
+|---|---|
+| **Categorías de hacienda** | Novillito, Ternera, Vaca, Toro… Si falta una, se agrega acá. El *grupo* las reúne en los reportes y el *código Finnegans* permite cruzar con ese sistema. |
+| **Depósitos** | Los potreros y corrales de cada establecimiento, con su superficie. |
+| **Causas de mortandad** | La lista que aparece al cargar una muerte. |
+
+Lo que ya se usó **no se puede eliminar**, para no perder el historial: se **desactiva** y deja de aparecer en las cargas.
+
+## 7. El stock inicial
+
+El stock con el que arrancó el módulo se cargó desde las existencias de Finnegans como movimientos de **Apertura (saldo inicial)**: una tropa por cada combinación de categoría, depósito y propietario. A partir de ahí, el stock se arma con lo que ingresa, menos lo que sale, lo que muere y los cambios de categoría.

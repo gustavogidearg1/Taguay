@@ -204,3 +204,39 @@ Route::middleware(['auth','role:admin'])->group(function () {
     Route::post('/invoices/process', [InvoiceImportController::class, 'process'])->name('invoices.process');
     Route::get('/invoices/download', [InvoiceImportController::class, 'download'])->name('invoices.download');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Ganadería: tropas, movimientos y stock de hacienda
+|--------------------------------------------------------------------------
+| Ver docs/Ganaderia/propuesta-tecnica-etapa-1.md
+| - Operación (rol Ganadero o admin): permiso ver_ganadero.
+| - Catálogos y eliminar movimientos: solo admin.
+*/
+Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->name('ganaderia.')->group(function () {
+    Route::get('stock', [\App\Http\Controllers\Ganaderia\StockController::class, 'index'])->name('stock');
+    Route::get('stock/exportar', [\App\Http\Controllers\Ganaderia\StockController::class, 'exportar'])->name('stock.exportar');
+
+    Route::get('tropas', [\App\Http\Controllers\Ganaderia\TropaController::class, 'index'])->name('tropas.index');
+    Route::get('tropas/{tropa}', [\App\Http\Controllers\Ganaderia\TropaController::class, 'show'])->name('tropas.show');
+    Route::put('tropas/{tropa}', [\App\Http\Controllers\Ganaderia\TropaController::class, 'update'])->name('tropas.update');
+
+    Route::get('movimientos', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'index'])->name('movimientos.index');
+    Route::get('movimientos/cargar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'create'])->name('movimientos.create');
+    Route::post('movimientos', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'store'])->name('movimientos.store');
+    Route::delete('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'destroy'])
+        ->name('movimientos.destroy')->middleware('role:admin');
+
+    Route::get('organizaciones/buscar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'buscarOrganizaciones'])->name('organizaciones.buscar');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('ganaderia')->name('ganaderia.')->group(function () {
+    Route::resource('categorias', \App\Http\Controllers\Abm\CategoriaController::class)
+        ->only(['index', 'store', 'update', 'destroy'])->parameters(['categorias' => 'categoria']);
+
+    Route::resource('depositos', \App\Http\Controllers\Abm\DepositoController::class)
+        ->only(['index', 'store', 'update', 'destroy'])->parameters(['depositos' => 'deposito']);
+
+    Route::resource('causas-mortandad', \App\Http\Controllers\Abm\CausaMortandadController::class)
+        ->only(['index', 'store', 'update', 'destroy'])->parameters(['causas-mortandad' => 'causa']);
+});

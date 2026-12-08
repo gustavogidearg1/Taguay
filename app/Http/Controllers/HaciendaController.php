@@ -46,13 +46,14 @@ class HaciendaController extends Controller
         return view('abm.haciendas.index', compact('rows'));
     }
 
+    /**
+     * "Nueva Hacienda" evolucionó al evento Ingreso del módulo de tropas (crea la tropa,
+     * suma stock y sigue avisando por mail a logística). Los registros anteriores de esta
+     * tabla quedan como historial de consulta.
+     */
     public function create()
     {
-        return view('abm.haciendas.create', [
-            'categorias'       => Categoria::orderBy('nombre')->get(),
-            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
-            'entry'            => new Hacienda(),
-        ]);
+        return redirect()->route('ganaderia.movimientos.create', ['tipo' => 'ingreso']);
     }
 
     public function store(Request $r)
