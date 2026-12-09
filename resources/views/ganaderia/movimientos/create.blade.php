@@ -44,7 +44,7 @@
                     </div>
 
                     {{-- Tropa (todo menos ingreso) --}}
-                    <div class="col-12 col-md-8" data-tipos="traslado pesada mortandad salida cambio_categoria ajuste">
+                    <div class="col-12 col-md-8" data-tipos="traslado sanidad pesada mortandad salida cambio_categoria ajuste">
                         <label class="form-label fw-semibold">Tropa <span class="text-danger">*</span></label>
                         <select name="tropa_id" id="tropa_id" class="form-select form-select-lg">
                             <option value="">Seleccionar…</option>
@@ -164,6 +164,118 @@
                     </div>
                 </div>
 
+                {{-- ================= SANIDAD ================= --}}
+                <div data-tipos="sanidad" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Tipo de intervención <span class="text-danger">*</span></label>
+                            <select name="subtipo" id="tipoTratamiento" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($tiposTratamiento as $k => $label)
+                                    <option value="{{ $k }}" @selected(old('subtipo') === $k)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Qué se hizo.</div>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold">Producto <span class="text-danger" id="productoObligatorio">*</span></label>
+                            <select name="producto_sanitario_id" id="productoSanitario" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($productosSanitarios as $p)
+                                    <option value="{{ $p->id }}" data-unidad="{{ $p->unidad }}" data-dosis="{{ $p->dosis_sugerida !== null ? (float) $p->dosis_sugerida : '' }}"
+                                            data-carencia="{{ $p->dias_carencia }}" @selected((string) old('producto_sanitario_id') === (string) $p->id)>
+                                        {{ $p->nombre }}{{ $p->principio_activo ? ' · ' . $p->principio_activo : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Si falta, el administrador lo agrega en ABM → Ganadería → Productos sanitarios.</div>
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Cabezas tratadas</label>
+                            <input type="number" name="cabezas" id="cabezasTratadas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric" placeholder="Toda la tropa">
+                            <div class="form-text">Vacío = toda la tropa.</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Dosis por cabeza</label>
+                            <div class="input-group input-group-lg">
+                                <input type="number" name="dosis" id="dosisTratamiento" class="form-control" value="{{ old('dosis') }}" min="0" step="0.01" inputmode="decimal">
+                                <input type="text" name="unidad" id="unidadTratamiento" class="form-control unidad-dosis" value="{{ old('unidad') }}" maxlength="20" placeholder="ml">
+                            </div>
+                            <div class="form-text" id="ayudaDosis">Cantidad y unidad.</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Cantidad total</label>
+                            <input type="number" name="cantidad_total" id="totalTratamiento" class="form-control form-control-lg" value="{{ old('cantidad_total') }}" min="0" step="0.01" inputmode="decimal" placeholder="Se calcula sola">
+                            <div class="form-text">Dosis × cabezas, si no la escribís.</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Vía</label>
+                            <select name="via" class="form-select form-select-lg">
+                                <option value="">—</option>
+                                @foreach ($vias as $k => $label)
+                                    <option value="{{ $k }}" @selected(old('via') === $k)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Cómo se aplicó.</div>
+                        </div>
+
+                        <div class="col-12 col-md-8" id="bloqueMotivo">
+                            <label class="form-label fw-semibold">Motivo o diagnóstico <span class="text-danger" id="motivoObligatorio" hidden>*</span></label>
+                            <input type="text" name="motivo" class="form-control form-control-lg" value="{{ old('motivo') }}" maxlength="200" placeholder="Ej.: neumonía, queratoconjuntivitis…">
+                            <div class="form-text">Obligatorio en los tratamientos curativos.</div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Días de carencia</label>
+                            <input type="number" name="dias_carencia" id="diasCarencia" class="form-control form-control-lg" value="{{ old('dias_carencia') }}" min="0" max="999" step="1" inputmode="numeric">
+                            <div class="form-text" id="ayudaCarencia">Se completa con los del producto. Días antes de poder faenar.</div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Próxima aplicación</label>
+                            <input type="date" name="proxima_fecha" class="form-control form-control-lg" value="{{ old('proxima_fecha') }}">
+                            <div class="form-text">Opcional. Aparece en las alertas unos días antes.</div>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold">¿Qué hay que hacer ese día?</label>
+                            <input type="text" name="proxima_descripcion" class="form-control form-control-lg" value="{{ old('proxima_descripcion') }}" maxlength="150" placeholder="Ej.: segunda dosis de la vacuna">
+                            <div class="form-text">Opcional. Si lo dejás vacío, se usa el nombre del producto.</div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-secondary btn-sm w-100 d-flex justify-content-between align-items-center mt-3"
+                            data-bs-toggle="collapse" data-bs-target="#datosSanidad" aria-expanded="false">
+                        <span><i class="fa-solid fa-user-doctor me-1"></i> Responsable, veterinario, medicamento y costo</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse mt-2" id="datosSanidad">
+                        <div class="p-3 border rounded-4 bg-light">
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label fw-semibold">Responsable de la aplicación</label>
+                                    <input type="text" name="responsable" class="form-control form-control-lg" value="{{ old('responsable') }}" maxlength="100">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    @include('ganaderia._buscar_organizacion', ['campo' => 'veterinario_id', 'etiqueta' => 'Veterinario', 'ayuda' => 'Opcional. Si intervino un veterinario.'])
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label class="form-label fw-semibold">Lote del medicamento</label>
+                                    <input type="text" name="lote_medicamento" class="form-control form-control-lg" value="{{ old('lote_medicamento') }}" maxlength="60">
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label class="form-label fw-semibold">Vencimiento</label>
+                                    <input type="date" name="vencimiento_medicamento" class="form-control form-control-lg" value="{{ old('vencimiento_medicamento') }}">
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label fw-semibold">Costo total ($)</label>
+                                    <input type="number" name="costo" class="form-control form-control-lg" value="{{ old('costo') }}" min="0" step="0.01" inputmode="decimal">
+                                    <div class="form-text">De todo el tratamiento. Sirve para el costo sanitario por tropa.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {{-- ================= PESADA ================= --}}
                 <div data-tipos="pesada" class="bloque">
                     <div class="row g-3">
@@ -214,7 +326,7 @@
                     <div class="row g-3">
                         <div class="col-12 col-md-4">
                             <label class="form-label fw-semibold">Tipo de salida <span class="text-danger">*</span></label>
-                            <select name="subtipo" class="form-select form-select-lg">
+                            <select name="subtipo" id="tipoSalida" class="form-select form-select-lg">
                                 <option value="">Seleccionar…</option>
                                 @foreach ($tiposSalida as $k => $label)
                                     <option value="{{ $k }}" @selected(old('subtipo') === $k)>{{ $label }}</option>
@@ -231,6 +343,17 @@
                             <label class="form-label fw-semibold">Kilos reales</label>
                             <input type="number" name="kilos" class="form-control form-control-lg" value="{{ old('kilos') }}" min="1" step="0.01" inputmode="decimal" placeholder="Opcional">
                             <div class="form-text">Si se pesó al cargar. Si no, se usa el peso promedio de la tropa.</div>
+                        </div>
+                        {{-- Aviso de carencia: solo si la tropa está en carencia y la salida va a faena --}}
+                        <div class="col-12" id="avisoCarencia" hidden>
+                            <div class="alert alert-warning mb-0">
+                                <div class="fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i> <span id="textoCarencia"></span></div>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" name="confirma_carencia" value="1" id="confirmaCarencia" @checked(old('confirma_carencia'))>
+                                    <label class="form-check-label" for="confirmaCarencia">Sé que está en carencia y la salida igual se hace.</label>
+                                </div>
+                                <div class="small mt-1">Queda registrado en la observación del movimiento.</div>
+                            </div>
                         </div>
                         <div class="col-12 col-md-6">
                             @include('ganaderia._buscar_organizacion', ['campo' => 'cliente_id', 'etiqueta' => 'Cliente', 'ayuda' => 'Opcional. Frigorífico o comprador.'])
@@ -340,6 +463,7 @@
     .tipo-btn { padding: 12px 6px; font-weight: 700; border-radius: 12px; }
     .bloque { margin-top: 18px; }
     [data-tipos][hidden], [data-origen][hidden] { display: none !important; }
+    .unidad-dosis { max-width: 90px; }
     .info-tropa { border: 1px solid #badcc4; background: #edf8f0; border-radius: 12px; padding: 10px 14px; font-size: .95rem; }
     .org-buscador .org-resultados { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: 260px; overflow-y: auto; }
     .org-buscador .org-limpiar { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #6c757d; }
@@ -516,8 +640,76 @@ document.addEventListener('DOMContentLoaded', function () {
         texto.addEventListener('blur', () => setTimeout(() => { if (!oculto.value) texto.value = ''; }, 400));
     });
 
+    // ---------- Sanidad: datos sugeridos por el producto ----------
+    const selProd = document.getElementById('productoSanitario');
+    const tipoTrat = document.getElementById('tipoTratamiento');
+    const dosisT = document.getElementById('dosisTratamiento');
+    const unidadT = document.getElementById('unidadTratamiento');
+    const totalT = document.getElementById('totalTratamiento');
+    const cabT = document.getElementById('cabezasTratadas');
+    const diasCar = document.getElementById('diasCarencia');
+    const ayudaCar = document.getElementById('ayudaCarencia');
+    const fechaInput = form.querySelector('input[name="fecha"]');
+
+    function aplicarProducto(cambio) {
+        const o = selProd.selectedOptions[0];
+        if (!o || !o.value) return;
+        if (cambio || !unidadT.value) unidadT.value = o.dataset.unidad || '';
+        if (cambio || !diasCar.value) diasCar.value = o.dataset.carencia || 0;
+        dosisT.placeholder = o.dataset.dosis ? 'Sug.: ' + formato(o.dataset.dosis, 2) : '';
+        calcularTratamiento();
+    }
+    function calcularTratamiento() {
+        // Cantidad total sugerida y fecha hasta la que dura la carencia
+        const o = selTropa.selectedOptions[0];
+        const cab = parseFloat(cabT.value) || (o && o.value ? Number(o.dataset.cabezas) : 0);
+        const dosis = parseFloat(dosisT.value);
+        totalT.placeholder = dosis > 0 && cab > 0 ? formato(dosis * cab, 2) + ' ' + (unidadT.value || '') : 'Se calcula sola';
+
+        const dias = parseInt(diasCar.value, 10);
+        if (dias > 0 && fechaInput.value) {
+            const f = new Date(fechaInput.value + 'T00:00:00');
+            f.setDate(f.getDate() + dias);
+            ayudaCar.innerHTML = '<span class="text-warning-emphasis fw-semibold">Carencia hasta el ' + f.toLocaleDateString('es-AR') + '.</span> No faenar antes.';
+        } else {
+            ayudaCar.textContent = 'Se completa con los del producto. Días antes de poder faenar.';
+        }
+    }
+    function aplicarTipoTratamiento() {
+        const t = tipoTrat.value;
+        document.getElementById('motivoObligatorio').hidden = t !== 'curativo';
+        document.getElementById('productoObligatorio').hidden = t === 'control' || t === 'otro';
+    }
+    selProd.addEventListener('change', () => aplicarProducto(true));
+    tipoTrat.addEventListener('change', aplicarTipoTratamiento);
+    [dosisT, unidadT, cabT, diasCar, fechaInput].forEach(el => el.addEventListener('input', calcularTratamiento));
+    selTropa.addEventListener('change', calcularTratamiento);
+    aplicarProducto(false);
+    aplicarTipoTratamiento();
+
+    // ---------- Salida: aviso de carencia ----------
+    const carencias = @json($carencias);
+    const salidasCarencia = @json($salidasConCarencia);
+    const tipoSalida = document.getElementById('tipoSalida');
+    function revisarCarencia() {
+        const tipo = form.querySelector('input[name="tipo"]:checked')?.value;
+        const hasta = carencias[selTropa.value];
+        const aplica = tipo === 'salida' && hasta && salidasCarencia.includes(tipoSalida.value) && fechaInput.value <= hasta;
+        const caja = document.getElementById('avisoCarencia');
+        caja.hidden = !aplica;
+        document.getElementById('confirmaCarencia').disabled = !aplica;
+        if (aplica) {
+            document.getElementById('textoCarencia').textContent = 'Esta tropa está en carencia hasta el '
+                + new Date(hasta + 'T00:00:00').toLocaleDateString('es-AR') + ': todavía no debería ir a faena.';
+        }
+    }
+    [tipoSalida, selTropa].forEach(el => el.addEventListener('change', revisarCarencia));
+    fechaInput.addEventListener('input', revisarCarencia);
+    radios.forEach(r => r.addEventListener('change', revisarCarencia));
+
     aplicarTipo();
     calcularPesada();
+    revisarCarencia();
 });
 </script>
 @endsection

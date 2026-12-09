@@ -50,6 +50,12 @@ class Tropa extends Model
         return $this->hasMany(HaciendaMovimiento::class);
     }
 
+    /** Tratamientos sanitarios propios (los heredados de una división los arma SanidadService). */
+    public function tratamientos()
+    {
+        return $this->hasMany(Tratamiento::class);
+    }
+
     public function creador()
     {
         return $this->belongsTo(User::class, 'created_by');

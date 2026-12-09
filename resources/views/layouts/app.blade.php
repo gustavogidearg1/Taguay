@@ -179,9 +179,16 @@
 
         {{-- Ganadería --}}
         @can('ver_ganadero')
+            @php
+                // Alertas sanitarias que requieren atención (se calculan, no se guardan)
+                $alertasGanaderia = rescue(fn () => app(\App\Services\Ganaderia\SanidadService::class)->contador(), 0, false);
+            @endphp
             <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
                     Ganaderia
+                    @if ($alertasGanaderia > 0)
+                        <span class="badge rounded-pill bg-danger" title="Alertas sanitarias">{{ $alertasGanaderia }}</span>
+                    @endif
                 </a>
                 <ul class="dropdown-menu">
                     <li>
@@ -203,6 +210,19 @@
                     <li>
                         <a class="dropdown-item" href="{{ route('ganaderia.pesadas.index') }}">
                             <i class="fa-solid fa-weight-scale me-2"></i> Pesadas y GMD
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.sanidad.index') }}">
+                            <i class="fa-solid fa-syringe me-2"></i> Sanidad
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center" href="{{ route('ganaderia.alertas') }}">
+                            <i class="fa-solid fa-bell me-2"></i> Alertas sanitarias
+                            @if ($alertasGanaderia > 0)
+                                <span class="badge rounded-pill bg-danger ms-auto">{{ $alertasGanaderia }}</span>
+                            @endif
                         </a>
                     </li>
                     <li>
@@ -336,6 +356,9 @@
                                                         </a>
                                                         <a class="dropdown-item" href="{{ route('ganaderia.causas-mortandad.index') }}">
                                                             <i class="fa-solid fa-skull me-2"></i> Causas de mortandad
+                                                        </a>
+                                                        <a class="dropdown-item" href="{{ route('ganaderia.productos-sanitarios.index') }}">
+                                                            <i class="fa-solid fa-syringe me-2"></i> Productos sanitarios
                                                         </a>
                                                     </div>
                                                 </div>

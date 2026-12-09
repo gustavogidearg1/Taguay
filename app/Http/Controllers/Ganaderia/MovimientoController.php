@@ -10,8 +10,10 @@ use App\Models\Deposito;
 use App\Models\Establecimiento;
 use App\Models\HaciendaMovimiento;
 use App\Models\Organizacion;
+use App\Models\ProductoSanitario;
 use App\Models\Tropa;
 use App\Services\Ganaderia\HaciendaService;
+use App\Services\Ganaderia\SanidadService;
 use App\Support\Ganaderia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +22,12 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 /**
- * Movimientos de hacienda: la carga (ingreso, traslado, pesada, mortandad, salida, cambio de categoría, ajuste)
+ * Movimientos de hacienda: la carga (ingreso, traslado, sanidad, pesada, mortandad, salida, cambio de categoría, ajuste)
  * y el listado. Las reglas de stock están en App\Services\Ganaderia\HaciendaService.
  */
 class MovimientoController extends Controller
 {
-    public function __construct(private HaciendaService $hacienda)
+    public function __construct(private HaciendaService $hacienda, private SanidadService $sanidad)
     {
     }
 
@@ -62,6 +64,9 @@ class MovimientoController extends Controller
             ->orderBy('tropas.codigo')
             ->get();
 
+        // Tropas en carencia hoy: para avisar al cargar una venta a frigorífico
+        $carencias = $tropas->mapWithKeys(fn ($t) => [$t->id => $this->sanidad->carenciaVigente($t)?->carencia_hasta?->toDateString()])->filter();
+
         $tipoInicial = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS_CARGA) ? $request->input('tipo') : 'ingreso';
         if ($request->filled('tropa') && $tipoInicial === 'ingreso') {
             $tipoInicial = 'traslado';   // si viene desde la ficha de una tropa, no es un ingreso
@@ -79,6 +84,11 @@ class MovimientoController extends Controller
             'origenes' => Ganaderia::ORIGENES_INGRESO,
             'tiposSalida' => Ganaderia::TIPOS_SALIDA,
             'documentos' => Ganaderia::DOCUMENTOS,
+            'carencias' => $carencias,
+            'productosSanitarios' => ProductoSanitario::where('activo', true)->orderBy('nombre')->get(),
+            'tiposTratamiento' => Ganaderia::TIPOS_TRATAMIENTO,
+            'vias' => Ganaderia::VIAS_APLICACION,
+            'salidasConCarencia' => Ganaderia::SALIDAS_CON_CARENCIA,
         ]);
     }
 
@@ -180,9 +190,62 @@ class MovimientoController extends Controller
                 $tropa = Tropa::findOrFail($d['tropa_id']);
                 $d['fecha'] = $request->input('fecha');
                 $d['origen_carga'] = $origen;
+
+                // Carencia: si la tropa va a faena y todavía no cumplió el retiro de un producto, hay que confirmarlo
+                if (in_array($d['subtipo'], Ganaderia::SALIDAS_CON_CARENCIA, true) && ($car = $this->sanidad->carenciaVigente($tropa, $d['fecha']))) {
+                    $aviso = 'La tropa ' . $tropa->codigo . ' está en carencia hasta el ' . $car->carencia_hasta->format('d/m/Y') . ' (' . $car->descripcion . ', aplicado el ' . $car->fecha->format('d/m/Y') . ').';
+                    if (! $request->boolean('confirma_carencia')) {
+                        return back()->withInput()->withErrors(['confirma_carencia' => $aviso . ' Si igual sale, tildá la confirmación.']);
+                    }
+                    $d['observacion'] = trim(($d['observacion'] ?? '') . "
+" . 'Salida con carencia confirmada al cargar. ' . $aviso);
+                }
+
                 $this->hacienda->salida($tropa, $d, $userId);
 
                 return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Salida registrada: {$d['cabezas']} cabezas de la tropa {$tropa->codigo}.");
+
+            case 'sanidad':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'subtipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_TRATAMIENTO))],
+                    'producto_sanitario_id' => ['nullable', 'exists:productos_sanitarios,id'],
+                    'cabezas' => ['nullable', 'integer', 'min:1'],
+                    'dosis' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+                    'unidad' => ['nullable', 'string', 'max:20'],
+                    'cantidad_total' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+                    'via' => ['nullable', Rule::in(array_keys(Ganaderia::VIAS_APLICACION))],
+                    'motivo' => ['nullable', 'required_if:subtipo,curativo', 'string', 'max:200'],
+                    'responsable' => ['nullable', 'string', 'max:100'],
+                    'veterinario_id' => ['nullable', 'exists:organizaciones,id'],
+                    'lote_medicamento' => ['nullable', 'string', 'max:60'],
+                    'vencimiento_medicamento' => ['nullable', 'date'],
+                    'dias_carencia' => ['nullable', 'integer', 'min:0', 'max:999'],
+                    'costo' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+                    'proxima_fecha' => ['nullable', 'date'],
+                    'proxima_descripcion' => ['nullable', 'string', 'max:150'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + [
+                    'subtipo.required' => 'Elegí el tipo de intervención.',
+                    'motivo.required_if' => 'En un tratamiento curativo indicá el motivo o diagnóstico.',
+                ]);
+
+                if (empty($d['producto_sanitario_id']) && ! in_array($d['subtipo'], ['control', 'otro'], true)) {
+                    return back()->withInput()->withErrors(['producto_sanitario_id' => 'Elegí el producto aplicado. Si falta, el administrador lo agrega en ABM → Ganadería.']);
+                }
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $d['tipo'] = $d['subtipo'];
+                $d['fecha'] = $request->input('fecha');
+                $d['origen_carga'] = $origen;
+                $t = $this->sanidad->registrar($tropa, $d, $userId);
+
+                $mensaje = "Sanidad registrada en la tropa {$tropa->codigo}: {$t->tipo_label} ({$t->descripcion}) a {$t->cabezas} cabezas.";
+                if ($t->carencia_hasta) {
+                    $mensaje .= ' En carencia hasta el ' . $t->carencia_hasta->format('d/m/Y') . '.';
+                }
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', $mensaje);
 
             case 'pesada':
                 $d = $request->validate([

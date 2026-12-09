@@ -7,10 +7,11 @@ use App\Models\Categoria;
 use App\Models\Establecimiento;
 use App\Models\Tropa;
 use App\Services\Ganaderia\PesoService;
+use App\Services\Ganaderia\SanidadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Tropas: listado con su stock actual y ficha con el historial de movimientos, las pesadas y la GMD. */
+/** Tropas: listado con su stock actual y ficha con el historial de movimientos, las pesadas, la GMD y la sanidad. */
 class TropaController extends Controller
 {
     public function index(Request $request)
@@ -43,7 +44,7 @@ class TropaController extends Controller
         ]);
     }
 
-    public function show(Tropa $tropa, PesoService $peso)
+    public function show(Tropa $tropa, PesoService $peso, SanidadService $sanidad)
     {
         $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario', 'creador']);
 
@@ -61,6 +62,9 @@ class TropaController extends Controller
             'ingresadas' => (int) $movimientos->whereIn('tipo', ['apertura', 'ingreso'])->sum('cabezas'),
             'muertas' => (int) abs($movimientos->where('tipo', 'mortandad')->sum('cabezas')),
             'peso' => $peso->evolucion($tropa),   // pesadas, GMD y proyección
+            'tratamientos' => $tratamientos = $sanidad->tratamientosDeLaTropa($tropa),
+            'carencia' => $sanidad->carenciaVigente($tropa),
+            'costoSanitario' => $sanidad->costo($tratamientos),
         ]);
     }
 

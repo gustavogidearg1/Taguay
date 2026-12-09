@@ -20,6 +20,7 @@
                     <i class="fa-solid fa-layer-group me-2"></i> Tropa {{ $tropa->codigo }}
                     @if ($tropa->nombre) <small class="text-muted fw-normal ms-1">· {{ $tropa->nombre }}</small> @endif
                     @if ($tropa->estado === 'cerrada') <span class="badge bg-secondary ms-2">Cerrada</span> @endif
+                    @if ($carencia) <span class="badge bg-warning text-dark ms-2" title="No faenar antes de esa fecha"><i class="fa-solid fa-syringe me-1"></i>Carencia hasta {{ $carencia->carencia_hasta->format('d/m/Y') }}</span> @endif
                 </h3>
                 <div class="ms-auto d-flex flex-wrap gap-2">
                     <a href="{{ route('ganaderia.tropas.index') }}" class="btn btn-outline-secondary btn-mat">Volver</a>
@@ -113,6 +114,9 @@
 
     {{-- Peso y GMD (Etapa 2) --}}
     @include('ganaderia.tropas._peso')
+
+    {{-- Sanidad (Etapa 3) --}}
+    @include('ganaderia.tropas._sanidad')
 
     {{-- Historial --}}
     <div class="card mat-card">

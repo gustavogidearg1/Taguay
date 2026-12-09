@@ -231,6 +231,14 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::get('pesadas', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'index'])->name('pesadas.index');
     Route::get('pesadas/exportar', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'exportar'])->name('pesadas.exportar');
 
+    // Etapa 3: sanidad y alertas (el tratamiento se carga desde "Cargar movimiento")
+    Route::get('sanidad', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'index'])->name('sanidad.index');
+    Route::get('sanidad/exportar', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'exportar'])->name('sanidad.exportar');
+    Route::get('alertas', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'alertas'])->name('alertas');
+    Route::patch('tratamientos/{tratamiento}/descartar-proxima', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'descartarProxima'])->name('tratamientos.descartar');
+    Route::delete('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'destroy'])
+        ->name('tratamientos.destroy')->middleware('role:admin');
+
     Route::get('organizaciones/buscar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'buscarOrganizaciones'])->name('organizaciones.buscar');
 });
 
@@ -243,4 +251,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('ganaderia')->name('ganaderia.
 
     Route::resource('causas-mortandad', \App\Http\Controllers\Abm\CausaMortandadController::class)
         ->only(['index', 'store', 'update', 'destroy'])->parameters(['causas-mortandad' => 'causa']);
+
+    Route::resource('productos-sanitarios', \App\Http\Controllers\Abm\ProductoSanitarioController::class)
+        ->only(['index', 'store', 'update', 'destroy'])->parameters(['productos-sanitarios' => 'producto']);
 });

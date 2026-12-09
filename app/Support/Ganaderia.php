@@ -38,6 +38,7 @@ class Ganaderia
     public const TIPOS_CARGA = [
         'ingreso'          => ['label' => 'Ingreso',             'ayuda' => 'Entra hacienda: compra, hotelería o nacimiento. Crea una tropa nueva.'],
         'traslado'         => ['label' => 'Traslado',            'ayuda' => 'La tropa (o una parte) cambia de depósito. No cambia el stock total.'],
+        'sanidad'          => ['label' => 'Sanidad',             'ayuda' => 'Vacunación, desparasitación o tratamiento. No cambia el stock; si el producto tiene carencia, la tropa queda marcada.'],
         'pesada'           => ['label' => 'Pesada',              'ayuda' => 'Se pesó la tropa o una muestra. Actualiza su peso y permite calcular la ganancia diaria (GMD).'],
         'mortandad'        => ['label' => 'Mortandad',           'ayuda' => 'Muerte de animales. Resta del stock.'],
         'salida'           => ['label' => 'Salida / Venta',      'ayuda' => 'Sale hacienda: venta, devolución de hotelería o consumo. Resta del stock.'],
@@ -65,6 +66,53 @@ class Ganaderia
         'control' => 'Pesada de control',
         'carga'   => 'Pesada de carga (salida)',
     ];
+
+    /** Tipos de intervención sanitaria. */
+    public const TIPOS_TRATAMIENTO = [
+        'vacunacion'      => 'Vacunación',
+        'desparasitacion' => 'Desparasitación',
+        'curativo'        => 'Tratamiento curativo',
+        'preventivo'      => 'Tratamiento preventivo',
+        'control'         => 'Control sanitario',
+        'otro'            => 'Otro',
+    ];
+
+    /** Tipos de producto veterinario. */
+    public const TIPOS_PRODUCTO_SANITARIO = [
+        'vacuna'          => 'Vacuna',
+        'antiparasitario' => 'Antiparasitario',
+        'antibiotico'     => 'Antibiótico',
+        'antiinflamatorio' => 'Antiinflamatorio',
+        'vitaminas'       => 'Vitaminas y minerales',
+        'otro'            => 'Otro',
+    ];
+
+    /** Vías de aplicación. */
+    public const VIAS_APLICACION = [
+        'subcutanea'    => 'Subcutánea',
+        'intramuscular' => 'Intramuscular',
+        'oral'          => 'Oral',
+        'pour_on'       => 'Pour-on (sobre el lomo)',
+        'intravenosa'   => 'Intravenosa',
+        'otra'          => 'Otra',
+    ];
+
+    /** Unidades de dosis sugeridas para los productos. */
+    public const UNIDADES_DOSIS = ['ml', 'cc', 'g', 'mg', 'dosis', 'comprimido'];
+
+    /** Salidas que terminan en faena: en estas se controla la carencia. */
+    public const SALIDAS_CON_CARENCIA = ['venta_frigorifico', 'consumo_propio'];
+
+    /** Alertas: con cuántos días de anticipación se avisa una próxima aplicación. */
+    public const ALERTA_DIAS_ANTICIPACION = 7;
+
+    /** Alertas de mortandad: período que se mira y umbrales (% de la tropa y mínimo de cabezas). */
+    public const ALERTA_MORTANDAD_DIAS = 30;
+    public const ALERTA_MORTANDAD_PCT = 1.0;
+    public const ALERTA_MORTANDAD_MIN = 2;
+
+    /** Alerta de causa repetida: misma causa, mismo establecimiento, N veces en el período. */
+    public const ALERTA_CAUSA_REPETIDA = 3;
 
     /** De quién es la hacienda. */
     public const TENENCIAS = [

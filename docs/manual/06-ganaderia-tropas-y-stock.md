@@ -24,6 +24,8 @@ El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda
 | **Stock de hacienda** | Cuánta hacienda hay, a hoy o a cualquier fecha. |
 | **Tropas** | Listado de tropas y la ficha de cada una, con su historial. |
 | **Pesadas y GMD** | Cuánto está engordando cada tropa (ver el capítulo 07). |
+| **Sanidad** | Vacunas, desparasitaciones y tratamientos de todas las tropas (ver el capítulo 08). |
+| **Alertas sanitarias** | Lo que hay que atender: próximas aplicaciones, mortandad alta, carencias (ver el capítulo 08). El número rojo junto a *Ganadería* cuenta estas alertas. |
 | **Movimientos** | Todos los movimientos cargados, con filtros. |
 | Haciendas (historial) | Los registros anteriores a este módulo. Solo consulta. |
 
@@ -36,6 +38,7 @@ Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo t
 | **Ingreso** | Entra hacienda: compra, recepción de hotelería o nacimiento | **Suma.** Crea una tropa nueva. |
 | **Traslado** | La tropa (o una parte) cambia de depósito | No cambia el total |
 | **Pesada** | Se pesó la tropa o una muestra (ver el capítulo 07) | No cambia las cabezas; actualiza los kilos |
+| **Sanidad** | Vacunación, desparasitación o tratamiento (ver el capítulo 08) | No cambia el stock |
 | **Mortandad** | Mueren animales | **Resta** |
 | **Salida / Venta** | Venta a frigorífico o consignatario, devolución de hotelería, consumo propio | **Resta** |
 | **Cambio de categoría** | Por ejemplo, de Ternero a Novillito | No cambia el total |
@@ -68,6 +71,7 @@ Entrando a una tropa se ve:
 
 - **Cabezas, kilos, kilos por cabeza y mortandad** (cantidad y porcentaje sobre las ingresadas).
 - Categoría, ubicación actual, tenencia y propietario.
+- El **peso y la GMD** (capítulo 07) y la **sanidad**, con la carencia vigente y el costo sanitario (capítulo 08).
 - El **historial**: cada movimiento con su fecha, cantidad, quién lo cargó y cuándo.
 
 Lo único que se edita en la ficha es el **nombre** y la **observación**.
@@ -85,6 +89,7 @@ En **ABM → Ganadería**:
 | **Categorías de hacienda** | Novillito, Ternera, Vaca, Toro… Si falta una, se agrega acá. El *grupo* las reúne en los reportes y el *código Finnegans* permite cruzar con ese sistema. |
 | **Depósitos** | Los potreros y corrales de cada establecimiento, con su superficie. |
 | **Causas de mortandad** | La lista que aparece al cargar una muerte. |
+| **Productos sanitarios** | Vacunas, antiparasitarios y medicamentos, con su dosis sugerida y sus días de carencia (ver el capítulo 08). |
 
 Lo que ya se usó **no se puede eliminar**, para no perder el historial: se **desactiva** y deja de aparecer en las cargas.
 
