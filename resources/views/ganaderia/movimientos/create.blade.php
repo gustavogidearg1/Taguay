@@ -477,6 +477,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const radios = form.querySelectorAll('input[name="tipo"]');
     const ayudaTipo = document.getElementById('ayudaTipo');
     const formato = (v, d = 0) => Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    // Fecha en formato dd/mm/aaaa, igual que en el resto del sistema.
+    const fechaAr = f => f.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
     // ---------- Mostrar solo los campos del tipo elegido ----------
     // Los campos de los bloques ocultos se deshabilitan: así no se envían
@@ -670,7 +672,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (dias > 0 && fechaInput.value) {
             const f = new Date(fechaInput.value + 'T00:00:00');
             f.setDate(f.getDate() + dias);
-            ayudaCar.innerHTML = '<span class="text-warning-emphasis fw-semibold">Carencia hasta el ' + f.toLocaleDateString('es-AR') + '.</span> No faenar antes.';
+            ayudaCar.innerHTML = '<span class="text-warning-emphasis fw-semibold">Carencia hasta el ' + fechaAr(f) + '.</span> No faenar antes.';
         } else {
             ayudaCar.textContent = 'Se completa con los del producto. Días antes de poder faenar.';
         }
@@ -700,7 +702,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('confirmaCarencia').disabled = !aplica;
         if (aplica) {
             document.getElementById('textoCarencia').textContent = 'Esta tropa está en carencia hasta el '
-                + new Date(hasta + 'T00:00:00').toLocaleDateString('es-AR') + ': todavía no debería ir a faena.';
+                + fechaAr(new Date(hasta + 'T00:00:00')) + ': todavía no debería ir a faena.';
         }
     }
     [tipoSalida, selTropa].forEach(el => el.addEventListener('change', revisarCarencia));
