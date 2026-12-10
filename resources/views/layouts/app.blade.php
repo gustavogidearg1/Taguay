@@ -181,7 +181,7 @@
         @can('ver_ganadero')
             @php
                 // Alertas sanitarias que requieren atención (se calculan, no se guardan)
-                $alertasGanaderia = rescue(fn () => app(\App\Services\Ganaderia\SanidadService::class)->contador(), 0, false);
+                $alertasGanaderia = rescue(fn () => app(\App\Services\Ganaderia\SanidadService::class)->contador(auth()->user()->establecimientosGanaderia()), 0, false);
             @endphp
             <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">

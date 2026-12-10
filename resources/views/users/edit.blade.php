@@ -91,6 +91,7 @@
         @include('users._accesos', [
           'selectedRoles'    => old('roles', $currentRoles),
           'selectedReportes' => old('reportes', $currentReportes),
+          'selectedEstablecimientos' => old('name') !== null ? old('establecimientos', []) : $currentEstablecimientos,
         ])
 
         <div class="d-flex justify-content-end gap-2">

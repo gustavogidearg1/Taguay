@@ -42,6 +42,33 @@ class User extends Authenticatable
         return $digitos;
     }
 
+    /** Establecimientos asignados: limitan lo que ve y carga en Ganadería. */
+    public function establecimientos()
+    {
+        return $this->belongsToMany(Establecimiento::class);
+    }
+
+    /**
+     * Establecimientos a los que está limitado en Ganadería.
+     * null = sin restricción: el administrador siempre, y quien no tiene ninguno asignado.
+     */
+    public function establecimientosGanaderia(): ?array
+    {
+        if ($this->hasRole('admin')) {
+            return null;
+        }
+        $ids = $this->establecimientos->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return $ids === [] ? null : $ids;
+    }
+
+    public function puedeVerEstablecimiento(?int $establecimientoId): bool
+    {
+        $alcance = $this->establecimientosGanaderia();
+
+        return $alcance === null || in_array((int) $establecimientoId, $alcance, true);
+    }
+
     protected $hidden = [
         'password',
         'remember_token',

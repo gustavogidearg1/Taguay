@@ -322,7 +322,7 @@
             </div>
             <div class="small text-muted">
                 El stock al inicio más cada concepto da el stock al cierre. <strong>Engorde</strong> son los kilos que sumaron las pesadas.
-                Los traslados y cambios de categoría dentro de Taguay no cambian el total; solo aparecen al filtrar un establecimiento.
+                Los traslados y cambios de categoría dentro de Taguay no cambian el total; solo aparecen al mirar algunos establecimientos y no todos.
             </div>
         </div>
     </div>

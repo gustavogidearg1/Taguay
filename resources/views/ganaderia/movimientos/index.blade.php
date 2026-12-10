@@ -83,7 +83,12 @@
                                     @if ($m->tipo === 'pesada' && $m->pesada) <div class="small text-muted">{{ number_format((float) $m->pesada->peso_promedio, 1, ',', '.') }} kg por cabeza · {{ $m->pesada->cabezas_pesadas }} pesadas</div> @endif
                                 </td>
                                 <td>
-                                    <a href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" class="fw-semibold text-decoration-none">{{ $m->tropa->codigo ?? '—' }}</a>
+                                    {{-- La tropa pudo haberse ido a un campo que el usuario no tiene asignado: sin enlace --}}
+                                    @if ($m->tropa && auth()->user()->puedeVerEstablecimiento($m->tropa->establecimiento_id))
+                                        <a href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" class="fw-semibold text-decoration-none">{{ $m->tropa->codigo }}</a>
+                                    @else
+                                        <span class="fw-semibold">{{ $m->tropa->codigo ?? '—' }}</span>
+                                    @endif
                                     <div class="small text-muted">{{ $m->categoria->nombre ?? '' }}</div>
                                 </td>
                                 <td>
@@ -107,7 +112,7 @@
                     @forelse ($movimientos as $m)
                         @php [$icono, $color] = Ganaderia::TIPOS_ESTILO[$m->tipo] ?? ['fa-circle', 'secondary']; @endphp
                         <div class="col-12">
-                            <a href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" class="text-decoration-none text-reset">
+                            <a @if ($m->tropa && auth()->user()->puedeVerEstablecimiento($m->tropa->establecimiento_id)) href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" @endif class="text-decoration-none text-reset">
                                 <div class="border rounded-4 p-3 bg-white shadow-sm">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <span class="badge bg-{{ $color }}"><i class="fa-solid {{ $icono }} me-1"></i>{{ $m->tipo_label }}</span>

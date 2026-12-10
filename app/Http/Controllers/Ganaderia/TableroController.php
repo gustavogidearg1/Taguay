@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Establecimiento;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Services\Ganaderia\TableroService;
 use App\Support\Ganaderia;
 use Carbon\Carbon;
@@ -18,6 +18,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class TableroController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     /** Máximo de meses que muestra el tablero (5 años). */
     private const MAX_MESES = 60;
 
@@ -34,8 +36,8 @@ class TableroController extends Controller
             'datos' => $this->tablero->datos($filtros),
             'atajos' => $this->atajos(),
             // Día en que arrancó el módulo con el stock inicial (Apertura): antes no hay datos.
-            'inicioModulo' => DB::table('hacienda_movimientos')->where('tipo', 'apertura')->min('fecha'),
-            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
+            'inicioModulo' => $this->limitar(DB::table('hacienda_movimientos'))->where('tipo', 'apertura')->min('fecha'),
+            'establecimientos' => $this->establecimientosVisibles()->get(),
             'tenencias' => Ganaderia::TENENCIAS,
         ]);
     }
@@ -108,6 +110,7 @@ class TableroController extends Controller
             'desde' => $desde->toDateString(),
             'hasta' => $hasta->toDateString(),
             'establecimiento_id' => $request->input('establecimiento_id') ?: null,
+            'alcance' => $this->alcance(),   // campos del usuario (null = todos)
             'tenencia' => array_key_exists((string) $request->input('tenencia'), Ganaderia::TENENCIAS) ? $request->input('tenencia') : null,
         ];
     }

@@ -2,7 +2,7 @@
 
 El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda hay, de qué categoría, dónde está, de quién es y cuánto pesa**, con el historial de cómo se llegó a ese número.
 
-**Quién lo usa:** usuarios con rol **Ganadero** y el **Administrador**.
+**Quién lo usa:** usuarios con rol **Ganadero** y el **Administrador**. Un usuario puede estar limitado a algunos establecimientos: en ese caso solo ve y carga la hacienda de esos campos (ver el capítulo 01, punto 8).
 
 ## 1. Tres conceptos
 

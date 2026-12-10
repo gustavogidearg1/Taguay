@@ -15,6 +15,12 @@ class Establecimiento extends Model
         return $this->hasMany(Deposito::class);
     }
 
+    /** Usuarios limitados a este establecimiento en Ganadería. */
+    public function usuarios()
+    {
+        return $this->belongsToMany(User::class);
+    }
+
     public function haciendas()
     {
         return $this->hasMany(Hacienda::class);

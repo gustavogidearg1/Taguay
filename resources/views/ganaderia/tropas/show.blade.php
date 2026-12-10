@@ -156,7 +156,11 @@
                                 @if ($m->tropaRelacionada)
                                     <div><i class="fa-solid fa-link me-1"></i>
                                         {{ $m->cabezas > 0 ? 'Viene de la tropa' : 'Pasa a la tropa' }}
-                                        <a href="{{ route('ganaderia.tropas.show', $m->tropaRelacionada) }}">{{ $m->tropaRelacionada->codigo }}</a>
+                                        @if (auth()->user()->puedeVerEstablecimiento($m->tropaRelacionada->establecimiento_id))
+                                            <a href="{{ route('ganaderia.tropas.show', $m->tropaRelacionada) }}">{{ $m->tropaRelacionada->codigo }}</a>
+                                        @else
+                                            <strong>{{ $m->tropaRelacionada->codigo }}</strong> (en otro establecimiento)
+                                        @endif
                                     </div>
                                 @endif
                                 @if ($m->pesada)

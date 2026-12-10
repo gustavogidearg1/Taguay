@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Mail\IngresoHaciendaMail;
 use App\Models\Alimento;
 use App\Models\Categoria;
 use App\Models\CausaMortandad;
 use App\Models\Deposito;
-use App\Models\Establecimiento;
 use App\Models\HaciendaMovimiento;
 use App\Models\Organizacion;
 use App\Models\ProductoSanitario;
@@ -29,6 +29,8 @@ use Illuminate\Validation\Rule;
  */
 class MovimientoController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function __construct(private HaciendaService $hacienda, private SanidadService $sanidad, private AlimentacionService $alimentacion)
     {
     }
@@ -37,7 +39,7 @@ class MovimientoController extends Controller
     {
         $tipo = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS) ? $request->input('tipo') : null;
 
-        $movimientos = HaciendaMovimiento::with(['tropa', 'categoria', 'establecimiento', 'deposito', 'causaMortandad', 'cliente', 'vendedor', 'user', 'pesada'])
+        $movimientos = $this->limitar(HaciendaMovimiento::with(['tropa', 'categoria', 'establecimiento', 'deposito', 'causaMortandad', 'cliente', 'vendedor', 'user', 'pesada']))
             ->when($tipo, fn ($q) => $q->where('tipo', $tipo))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->where('establecimiento_id', $v))
             ->when($request->input('desde'), fn ($q, $v) => $q->whereDate('fecha', '>=', $v))
@@ -50,7 +52,7 @@ class MovimientoController extends Controller
             'movimientos' => $movimientos,
             'tipo' => $tipo,
             'tipos' => Ganaderia::TIPOS,
-            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->get(),
         ]);
     }
 
@@ -59,7 +61,7 @@ class MovimientoController extends Controller
         // Tropas activas con su stock, para mostrar "cuánto hay" al elegirlas
         $saldos = DB::table('hacienda_movimientos')->selectRaw('tropa_id, SUM(cabezas) as cabezas, SUM(kilos) as kilos')->groupBy('tropa_id');
 
-        $tropas = Tropa::with(['categoria', 'establecimiento', 'deposito'])
+        $tropas = $this->limitar(Tropa::with(['categoria', 'establecimiento', 'deposito']), 'tropas.establecimiento_id')
             ->leftJoinSub($saldos, 's', 's.tropa_id', '=', 'tropas.id')
             ->select('tropas.*', DB::raw('COALESCE(s.cabezas, 0) as cabezas_actuales'), DB::raw('COALESCE(s.kilos, 0) as kilos_actuales'))
             ->where('tropas.estado', 'activa')
@@ -80,8 +82,10 @@ class MovimientoController extends Controller
             'tropaInicial' => old('tropa_id', $request->input('tropa')),
             'tropas' => $tropas,
             'categorias' => Categoria::activas()->get(),
-            'establecimientos' => Establecimiento::whereHas('depositos', fn ($q) => $q->where('activo', true))->orderBy('nombre')->get(),
-            'depositos' => Deposito::with('establecimiento')->where('activo', true)->orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->whereHas('depositos', fn ($q) => $q->where('activo', true))->get(),
+            // El ingreso, solo en los campos del usuario; un traslado puede ir a cualquiera
+            'depositos' => $this->limitar(Deposito::with('establecimiento'))->where('activo', true)->orderBy('nombre')->get(),
+            'depositosDestino' => Deposito::with('establecimiento')->where('activo', true)->orderBy('nombre')->get(),
             'causas' => CausaMortandad::where('activo', true)->orderBy('orden')->orderBy('nombre')->get(),
             'origenes' => Ganaderia::ORIGENES_INGRESO,
             'tiposSalida' => Ganaderia::TIPOS_SALIDA,
@@ -122,11 +126,16 @@ class MovimientoController extends Controller
             'precio_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'importe' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
         ];
-        $reglaTropa = ['required', Rule::exists('tropas', 'id')->where('estado', 'activa')];
+        // Solo tropas y depósitos de los establecimientos del usuario (null = todos)
+        $alcance = $this->alcance();
+        $propios = fn ($regla) => $alcance === null ? $regla : $regla->where(fn ($q) => $q->whereIn('establecimiento_id', $alcance));
+        $reglaTropa = ['required', $propios(Rule::exists('tropas', 'id')->where('estado', 'activa'))];
         $mensajes = [
             'tropa_id.required' => 'Elegí la tropa.',
+            'tropa_id.exists' => 'La tropa no está activa o está en un establecimiento que no tenés asignado.',
             'cabezas.required' => 'Indicá la cantidad de cabezas.',
             'deposito_id.required' => 'Elegí el depósito.',
+            'deposito_id.exists' => 'El depósito no está activo o es de un establecimiento que no tenés asignado.',
             'categoria_id.required' => 'Elegí la categoría.',
             'propietario_id.required_if' => 'En hotelería hay que indicar de quién es la hacienda.',
             'observacion.required' => 'En un ajuste hay que explicar el motivo.',
@@ -137,7 +146,7 @@ class MovimientoController extends Controller
                 $d = $request->validate($comunes + $precios + [
                     'subtipo' => ['required', Rule::in(array_keys(Ganaderia::ORIGENES_INGRESO))],
                     'categoria_id' => ['required', 'exists:categorias,id'],
-                    'deposito_id' => ['required', Rule::exists('depositos', 'id')->where('activo', true)],
+                    'deposito_id' => ['required', $propios(Rule::exists('depositos', 'id')->where('activo', true))],
                     'cabezas' => ['required', 'integer', 'min:1', 'max:1000000'],
                     'kilos' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
                     'nombre' => ['nullable', 'string', 'max:100'],
@@ -173,6 +182,14 @@ class MovimientoController extends Controller
                 $mensaje = $destino->is($tropa)
                     ? "Traslado registrado: la tropa {$tropa->codigo} ahora está en {$destino->deposito->nombre}."
                     : "Traslado registrado: {$d['cabezas']} cabezas de {$tropa->codigo} formaron la tropa {$destino->codigo}.";
+
+                // Si la mandó a un campo que no tiene asignado, ya no puede abrir esa ficha:
+                // vuelve a la tropa que le quedó o, si se fue entera, al listado.
+                if (! $this->puedeVerTropa($destino)) {
+                    return ($destino->is($tropa)
+                        ? redirect()->route('ganaderia.tropas.index')
+                        : redirect()->route('ganaderia.tropas.show', $tropa))->with('success', $mensaje . ' Ahora la ve el encargado de ese campo.');
+                }
 
                 return redirect()->route('ganaderia.tropas.show', $destino)->with('success', $mensaje);
 

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Alimentacion;
 use App\Models\Alimento;
-use App\Models\Establecimiento;
 use App\Services\Ganaderia\AlimentacionService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AlimentacionController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function __construct(private AlimentacionService $alimentacion)
     {
     }
@@ -26,7 +28,7 @@ class AlimentacionController extends Controller
             'entregas' => $this->consulta($request)->paginate(30)->withQueryString(),
             'totales' => $this->consulta($request)->reorder()->selectRaw('COALESCE(SUM(importe), 0) as importe, COALESCE(SUM(kilos), 0) as kilos, COUNT(*) as cantidad')->first(),
             'alimentos' => Alimento::orderBy('nombre')->get(),
-            'establecimientos' => Establecimiento::whereHas('depositos')->orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->whereHas('depositos')->get(),
         ]);
     }
 
@@ -63,7 +65,7 @@ class AlimentacionController extends Controller
 
     private function consulta(Request $request)
     {
-        return Alimentacion::with(['tropa.categoria', 'tropa.establecimiento', 'tropa.deposito', 'alimento', 'user'])
+        return $this->limitarPorTropa(Alimentacion::with(['tropa.categoria', 'tropa.establecimiento', 'tropa.deposito', 'alimento', 'user']))
             ->when($request->input('alimento_id'), fn ($q, $v) => $q->where('alimento_id', $v))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->whereHas('tropa', fn ($t) => $t->where('establecimiento_id', $v)))
             ->when($request->input('desde'), fn ($q, $v) => $q->whereDate('fecha', '>=', $v))

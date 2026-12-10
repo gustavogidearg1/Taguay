@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Establecimiento;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Tratamiento;
 use App\Services\Ganaderia\SanidadService;
 use App\Support\Ganaderia;
@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class SanidadController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function __construct(private SanidadService $sanidad)
     {
     }
@@ -26,7 +28,7 @@ class SanidadController extends Controller
             'tratamientos' => $this->consulta($request)->paginate(30)->withQueryString(),
             'costoTotal' => (float) $this->consulta($request)->sum('costo'),
             'tipos' => Ganaderia::TIPOS_TRATAMIENTO,
-            'establecimientos' => Establecimiento::whereHas('depositos')->orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->whereHas('depositos')->get(),
         ]);
     }
 
@@ -57,7 +59,7 @@ class SanidadController extends Controller
 
     public function alertas()
     {
-        $alertas = $this->sanidad->alertas();
+        $alertas = $this->sanidad->alertas($this->alcance());
 
         return view('ganaderia.sanidad.alertas', [
             'alertas' => $alertas,
@@ -68,6 +70,7 @@ class SanidadController extends Controller
     /** La próxima aplicación no se va a hacer: deja de aparecer en las alertas. */
     public function descartarProxima(Tratamiento $tratamiento)
     {
+        $this->autorizarTropa($tratamiento->tropa);
         abort_unless($tratamiento->proxima_estado === 'pendiente', 422);
         $this->sanidad->descartarProxima($tratamiento);
 
@@ -87,7 +90,7 @@ class SanidadController extends Controller
     {
         $tipo = array_key_exists((string) $request->input('tipo'), Ganaderia::TIPOS_TRATAMIENTO) ? $request->input('tipo') : null;
 
-        return Tratamiento::with(['tropa.categoria', 'tropa.establecimiento', 'tropa.deposito', 'producto', 'veterinario', 'user'])
+        return $this->limitarPorTropa(Tratamiento::with(['tropa.categoria', 'tropa.establecimiento', 'tropa.deposito', 'producto', 'veterinario', 'user']))
             ->when($tipo, fn ($q) => $q->where('tipo', $tipo))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->whereHas('tropa', fn ($t) => $t->where('establecimiento_id', $v)))
             ->when($request->input('desde'), fn ($q, $v) => $q->whereDate('fecha', '>=', $v))

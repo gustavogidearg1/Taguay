@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Establecimiento;
 use App\Models\User;
 use App\Support\Permisos;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class UserController extends Controller
         }
 
         $users = User::query()
-            ->with(['roles', 'permissions'])
+            ->with(['roles', 'permissions', 'establecimientos'])
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($w) use ($search) {
                     $w->where('name', 'like', "%{$search}%")
@@ -110,6 +111,7 @@ class UserController extends Controller
             'user'            => $user,
             'currentRoles'    => $user->roles->pluck('name')->all(),
             'currentReportes' => $user->getDirectPermissions()->pluck('name')->all(),
+            'currentEstablecimientos' => $user->establecimientos->pluck('id')->all(),
         ]));
     }
 
@@ -196,6 +198,7 @@ class UserController extends Controller
             'roles'            => Permisos::ROLES,
             'rolesDescripcion' => Permisos::ROLES_DESCRIPCION,
             'reportes'         => Permisos::REPORTES,
+            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
         ];
     }
 
@@ -226,7 +229,7 @@ class UserController extends Controller
         ];
     }
 
-    /** Reglas de validación de roles y reportes. */
+    /** Reglas de validación de roles, reportes y establecimientos. */
     private function reglasAccesos(): array
     {
         return [
@@ -234,16 +237,19 @@ class UserController extends Controller
             'roles.*'    => ['string', Rule::in(array_keys(Permisos::ROLES))],
             'reportes'   => ['nullable', 'array'],
             'reportes.*' => ['string', Rule::in(array_keys(Permisos::REPORTES))],
+            'establecimientos'   => ['nullable', 'array'],
+            'establecimientos.*' => ['integer', 'exists:establecimientos,id'],
         ];
     }
 
     /**
-     * Asigna roles y reportes al usuario.
+     * Asigna roles, reportes y establecimientos (Ganadería) al usuario.
      * Los permisos de área (ver_agricola, etc.) los otorgan los roles: no se asignan directo.
      */
     private function sincronizarAccesos(User $user, array $data): void
     {
         $user->syncRoles($data['roles'] ?? []);
         $user->syncPermissions($data['reportes'] ?? []);
+        $user->establecimientos()->sync($data['establecimientos'] ?? []);
     }
 }

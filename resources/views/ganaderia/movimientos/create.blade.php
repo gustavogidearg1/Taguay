@@ -4,7 +4,7 @@
 
 @php
     $n = fn ($v, $d = 0) => number_format((float) $v, $d, ',', '.');
-    $depositosPorEst = $depositos->groupBy(fn ($d) => $d->establecimiento->nombre ?? '');
+    $depositosPorEst = $depositosDestino->groupBy(fn ($d) => $d->establecimiento->nombre ?? '');
 @endphp
 
 @section('content')

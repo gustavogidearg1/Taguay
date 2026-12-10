@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Establecimiento;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Tropa;
 use App\Services\Ganaderia\PesoService;
 use Illuminate\Http\Request;
@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PesadaController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function __construct(private PesoService $peso)
     {
     }
@@ -25,7 +27,7 @@ class PesadaController extends Controller
 
         return view('ganaderia.pesadas.index', [
             'filas' => $filas,
-            'establecimientos' => Establecimiento::whereHas('depositos')->orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->whereHas('depositos')->get(),
             'estado' => $this->estado($request),
             'conPesadas' => $filas->where('resumen.pesadas', '>', 0)->count(),
         ]);
@@ -69,7 +71,7 @@ class PesadaController extends Controller
     {
         $estado = $this->estado($request);
 
-        return Tropa::with(['categoria', 'establecimiento', 'deposito'])
+        return $this->limitar(Tropa::with(['categoria', 'establecimiento', 'deposito']))
             ->when($estado !== 'todas', fn ($q) => $q->where('estado', $estado))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->where('establecimiento_id', $v))
             ->orderBy('codigo')

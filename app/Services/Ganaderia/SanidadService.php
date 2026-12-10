@@ -172,14 +172,15 @@ class SanidadService
     /**
      * Lista de alertas, de la más urgente a la menos.
      * Cada una: nivel (danger | warning | info), tipo, titulo, detalle, fecha, tropa, tratamiento.
+     * $alcance: establecimientos a los que está limitado el usuario (null = todos).
      */
-    public function alertas(): Collection
+    public function alertas(?array $alcance = null): Collection
     {
         $hoy = Carbon::today();
         $alertas = collect();
 
         // 1) Próximas aplicaciones vencidas o cercanas
-        foreach ($this->proximasPendientes()->with(['tropa', 'producto'])->get() as $t) {
+        foreach ($this->proximasPendientes($alcance)->with(['tropa', 'producto'])->get() as $t) {
             $dias = (int) $hoy->diffInDays($t->proxima_fecha, false);
             $alertas->push([
                 'nivel' => $dias < 0 ? 'danger' : 'warning',
@@ -194,7 +195,7 @@ class SanidadService
         }
 
         // 2) Mortandad por encima de lo normal en los últimos días
-        foreach ($this->mortandadAlta() as $m) {
+        foreach ($this->mortandadAlta($alcance) as $m) {
             $alertas->push([
                 'nivel' => $m['pct'] >= Ganaderia::ALERTA_MORTANDAD_PCT * 2 ? 'danger' : 'warning',
                 'tipo' => 'mortandad',
@@ -207,7 +208,7 @@ class SanidadService
         }
 
         // 3) La misma causa de muerte que se repite en un establecimiento
-        foreach ($this->causasRepetidas() as $c) {
+        foreach ($this->causasRepetidas($alcance) as $c) {
             $alertas->push([
                 'nivel' => 'warning',
                 'tipo' => 'causa',
@@ -220,7 +221,7 @@ class SanidadService
         }
 
         // 4) Medicamento aplicado ya vencido (últimos 30 días)
-        foreach ($this->medicamentosVencidos()->with(['tropa', 'producto'])->get() as $t) {
+        foreach ($this->medicamentosVencidos($alcance)->with(['tropa', 'producto'])->get() as $t) {
             $alertas->push([
                 'nivel' => 'warning',
                 'tipo' => 'vencido',
@@ -233,7 +234,7 @@ class SanidadService
         }
 
         // 5) Tropas en carencia: no se pueden faenar todavía (informativo)
-        foreach (Tropa::activas()->orderBy('codigo')->get() as $tropa) {
+        foreach (Tropa::activas()->when($alcance !== null, fn ($q) => $q->whereIn('establecimiento_id', $alcance))->orderBy('codigo')->get() as $tropa) {
             if ($t = $this->carenciaVigente($tropa)) {
                 $alertas->push([
                     'nivel' => 'info',
@@ -253,12 +254,12 @@ class SanidadService
     }
 
     /** Cantidad de alertas que requieren atención (rojas y amarillas), para el menú. */
-    public function contador(): int
+    public function contador(?array $alcance = null): int
     {
-        return $this->proximasPendientes()->count()
-            + $this->mortandadAlta()->count()
-            + $this->causasRepetidas()->count()
-            + $this->medicamentosVencidos()->count();
+        return $this->proximasPendientes($alcance)->count()
+            + $this->mortandadAlta($alcance)->count()
+            + $this->causasRepetidas($alcance)->count()
+            + $this->medicamentosVencidos($alcance)->count();
     }
 
     /** Marca una próxima aplicación como descartada (no se va a hacer). */
@@ -267,24 +268,25 @@ class SanidadService
         $tratamiento->update(['proxima_estado' => 'descartada']);
     }
 
-    private function proximasPendientes()
+    private function proximasPendientes(?array $alcance)
     {
         return Tratamiento::where('proxima_estado', 'pendiente')
             ->whereDate('proxima_fecha', '<=', Carbon::today()->addDays(Ganaderia::ALERTA_DIAS_ANTICIPACION))
-            ->whereHas('tropa', fn ($q) => $q->where('estado', 'activa'))
+            ->whereHas('tropa', fn ($q) => $q->where('estado', 'activa')->when($alcance !== null, fn ($q) => $q->whereIn('establecimiento_id', $alcance)))
             ->orderBy('proxima_fecha');
     }
 
-    private function medicamentosVencidos()
+    private function medicamentosVencidos(?array $alcance)
     {
         return Tratamiento::whereNotNull('vencimiento_medicamento')
             ->whereColumn('vencimiento_medicamento', '<', 'fecha')
             ->whereDate('fecha', '>=', Carbon::today()->subDays(30))
+            ->when($alcance !== null, fn ($q) => $q->whereHas('tropa', fn ($t) => $t->whereIn('establecimiento_id', $alcance)))
             ->orderByDesc('fecha');
     }
 
     /** Tropas activas con muertes recientes por encima del umbral. */
-    private function mortandadAlta(): Collection
+    private function mortandadAlta(?array $alcance): Collection
     {
         $desde = Carbon::today()->subDays(Ganaderia::ALERTA_MORTANDAD_DIAS)->toDateString();
 
@@ -300,7 +302,7 @@ class SanidadService
             return collect();
         }
 
-        $tropas = Tropa::activas()->whereIn('id', $muertes->pluck('tropa_id'))->get()->keyBy('id');
+        $tropas = Tropa::activas()->whereIn('id', $muertes->pluck('tropa_id'))->when($alcance !== null, fn ($q) => $q->whereIn('establecimiento_id', $alcance))->get()->keyBy('id');
 
         return $muertes->map(function ($m) use ($tropas) {
             $tropa = $tropas->get($m->tropa_id);
@@ -318,12 +320,13 @@ class SanidadService
     }
 
     /** Misma causa de muerte, mismo establecimiento, varias veces en el período. */
-    private function causasRepetidas(): Collection
+    private function causasRepetidas(?array $alcance): Collection
     {
         return DB::table('hacienda_movimientos as m')
             ->join('causas_mortandad as c', 'c.id', '=', 'm.causa_mortandad_id')
             ->join('establecimientos as e', 'e.id', '=', 'm.establecimiento_id')
             ->where('m.tipo', 'mortandad')
+            ->when($alcance !== null, fn ($q) => $q->whereIn('m.establecimiento_id', $alcance))
             ->whereDate('m.fecha', '>=', Carbon::today()->subDays(Ganaderia::ALERTA_MORTANDAD_DIAS))
             ->groupBy('m.establecimiento_id', 'm.causa_mortandad_id', 'c.nombre', 'e.nombre')
             ->havingRaw('COUNT(*) >= ?', [Ganaderia::ALERTA_CAUSA_REPETIDA])

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * - el "puente" explica la diferencia entre el stock al inicio y al cierre, concepto por concepto;
  * - la evolución es el stock al cierre de cada mes.
  *
- * Filtros ($f): desde, hasta (Y-m-d), establecimiento_id y tenencia (opcionales).
+ * Filtros ($f): desde, hasta (Y-m-d), establecimiento_id y tenencia (opcionales), y alcance:
+ * los establecimientos a los que está limitado el usuario (null = todos).
  */
 class TableroService
 {
@@ -253,6 +254,7 @@ class TableroService
     {
         return DB::table('hacienda_movimientos as m')
             ->join('tropas as t', 't.id', '=', 'm.tropa_id')
+            ->when(($f['alcance'] ?? null) !== null, fn ($q) => $q->whereIn('m.establecimiento_id', $f['alcance']))
             ->when($f['establecimiento_id'] ?? null, fn ($q, $v) => $q->where('m.establecimiento_id', $v))
             ->when($f['tenencia'] ?? null, fn ($q, $v) => $q->where('t.tenencia', $v));
     }

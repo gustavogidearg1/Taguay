@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Establecimiento;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Tropa;
 use App\Services\Ganaderia\CostoService;
 use Illuminate\Http\Request;
@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Costos: tablero con el costo de cada tropa (con Excel). Los cálculos están en CostoService. */
 class CostoController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function __construct(private CostoService $costos)
     {
     }
@@ -23,7 +25,7 @@ class CostoController extends Controller
         return view('ganaderia.costos.index', [
             'filas' => $filas,
             'totales' => $this->totales($filas),
-            'establecimientos' => Establecimiento::whereHas('depositos')->orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->whereHas('depositos')->get(),
         ]);
     }
 
@@ -54,7 +56,7 @@ class CostoController extends Controller
 
     private function filas(Request $request)
     {
-        $tropas = Tropa::with(['categoria', 'establecimiento', 'deposito'])
+        $tropas = $this->limitar(Tropa::with(['categoria', 'establecimiento', 'deposito']))
             ->when(! $request->boolean('cerradas'), fn ($q) => $q->where('estado', 'activa'))
             ->when($request->input('establecimiento_id'), fn ($q, $v) => $q->where('establecimiento_id', $v))
             ->orderBy('codigo')

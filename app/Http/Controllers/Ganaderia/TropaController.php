@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Categoria;
-use App\Models\Establecimiento;
 use App\Models\Tropa;
 use App\Services\Ganaderia\CostoService;
 use App\Services\Ganaderia\PesoService;
@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 /** Tropas: listado con su stock actual y ficha con el historial de movimientos, las pesadas, la GMD y la sanidad. */
 class TropaController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function index(Request $request)
     {
         $estado = in_array($request->input('estado'), ['activa', 'cerrada', 'todas'], true) ? $request->input('estado') : 'activa';
@@ -25,7 +27,7 @@ class TropaController extends Controller
             ->selectRaw('tropa_id, SUM(cabezas) as cabezas, SUM(kilos) as kilos, MAX(fecha) as ultimo_movimiento')
             ->groupBy('tropa_id');
 
-        $tropas = Tropa::with(['categoria', 'establecimiento', 'deposito', 'propietario'])
+        $tropas = $this->limitar(Tropa::with(['categoria', 'establecimiento', 'deposito', 'propietario']), 'tropas.establecimiento_id')
             ->leftJoinSub($saldos, 's', 's.tropa_id', '=', 'tropas.id')
             ->select('tropas.*', DB::raw('COALESCE(s.cabezas, 0) as cabezas_actuales'), DB::raw('COALESCE(s.kilos, 0) as kilos_actuales'), 's.ultimo_movimiento')
             ->when($estado !== 'todas', fn ($q) => $q->where('tropas.estado', $estado))
@@ -40,13 +42,14 @@ class TropaController extends Controller
             'tropas' => $tropas,
             'estado' => $estado,
             'buscar' => $buscar,
-            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->get(),
             'categorias' => Categoria::orderBy('orden')->orderBy('nombre')->get(),
         ]);
     }
 
     public function show(Tropa $tropa, PesoService $peso, SanidadService $sanidad, CostoService $costos)
     {
+        $this->autorizarTropa($tropa);
         $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario', 'creador']);
 
         $movimientos = $tropa->movimientos()
@@ -74,6 +77,8 @@ class TropaController extends Controller
     /** Solo se editan los datos descriptivos: el stock cambia únicamente con movimientos. */
     public function update(Request $request, Tropa $tropa)
     {
+        $this->autorizarTropa($tropa);
+
         $data = $request->validate([
             'nombre' => ['nullable', 'string', 'max:100'],
             'observacion' => ['nullable', 'string', 'max:2000'],

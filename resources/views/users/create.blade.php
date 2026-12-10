@@ -67,6 +67,7 @@
         @include('users._accesos', [
           'selectedRoles'    => old('roles', []),
           'selectedReportes' => old('reportes', []),
+          'selectedEstablecimientos' => old('establecimientos', []),
         ])
 
         <div class="d-flex justify-content-end gap-2">

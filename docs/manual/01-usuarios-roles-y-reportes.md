@@ -19,7 +19,7 @@ Así, una persona de campo puede cargar estados de lotes sin ver información ec
 |---|---|
 | **Administrador** | Ve y administra todo: usuarios, ABM (establecimientos, cultivos, campañas, lotes, estados de cultivo, rindes), importación de facturas, todos los reportes y todos los registros de todos los usuarios. Es el único que puede **eliminar** registros de Avance de Campo. |
 | **Agrícola** | Usa el **Avance de Campo**: carga (botón *Cargar Avance*), ve y edita **solo sus propios registros**. También accede a **Lluvias**. |
-| **Ganadero** | Accede al menú **Ganadería** (Haciendas). |
+| **Ganadero** | Accede al menú **Ganadería**. Se lo puede limitar a algunos establecimientos (ver el punto 8). |
 | **Comercial** | Accede al menú **Comerciales**: Contratos, Compras y Calificación de Créditos. |
 
 Un usuario puede tener varios roles. Por ejemplo, alguien con **Agrícola + Ganadero** ve ambos menús.
@@ -52,7 +52,8 @@ El **Administrador ve todos los reportes** aunque no estén tildados.
 3. Completar nombre y email.
 4. Tildar los **Roles** que correspondan.
 5. Tildar los **Reportes en el Home** que debe ver.
-6. Guardar.
+6. Si trabaja en Ganadería y tiene que ver solo algunos campos, tildar los **Establecimientos en Ganadería** (ver el punto 8).
+7. Guardar.
 
 ### Contraseña al editar
 
@@ -82,4 +83,28 @@ En **Usuarios** se puede:
 - Filtrar por **Rol** o por **Reporte**.
 - Ordenar por nombre o email tocando el encabezado de la columna.
 
-La tabla muestra los roles de cada usuario (Administrador en negro, el resto en verde) y los reportes que tiene habilitados.
+La tabla muestra los roles de cada usuario (Administrador en negro, el resto en verde) los reportes que tiene habilitados y, en **Campos (Ganadería)**, a qué establecimientos está limitado.
+
+## 8. Limitar un usuario a sus establecimientos (Ganadería)
+
+En la ficha del usuario, **Establecimientos en Ganadería** define de qué campos ve y carga hacienda:
+
+| Qué se tilda | Qué ve el usuario |
+|---|---|
+| **Ninguno** | **Todos** los establecimientos. |
+| **Uno o varios** | Solo esos, en todo el módulo: stock, tropas, movimientos, pesadas, sanidad, alertas, alimentación, costos, tablero de hacienda y sus Excel. |
+
+Al **Administrador** no lo limita. Debajo de las casillas, una línea dice cómo queda: *Ve todos los establecimientos* o *Limitado a 2 establecimientos*.
+
+### Cómo funciona
+
+- **Cargar:** solo puede cargar movimientos sobre tropas de sus campos, e ingresos en sus depósitos.
+- **Enviar a otro campo:** puede trasladar hacienda a **cualquier** establecimiento. Una vez enviada, deja de ver esa tropa y la ve el encargado del campo que la recibe. En *Movimientos* le queda registrado lo que pasó en su campo.
+- **Recibir:** quien recibe una tropa ve su ficha completa, con todo el historial anterior, porque necesita el peso, la sanidad, la carencia y los costos.
+- **Haciendas (historial)** no cambia: cada usuario sigue viendo solo lo que cargó.
+
+### A tener en cuenta
+
+- **Destildar todos no bloquea: abre todo.** Para quitarle el acceso a Ganadería a alguien, hay que sacarle el rol Ganadero y el reporte Ganadería.
+- El Power BI **Resultado Ganadero** no se puede limitar por campo. Quien tiene tildado el reporte *Ganadería* lo ve completo.
+- Un establecimiento asignado a un usuario **no se puede eliminar** hasta quitárselo.

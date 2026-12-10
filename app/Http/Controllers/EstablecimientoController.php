@@ -110,6 +110,11 @@ class EstablecimientoController extends Controller
             return back()->with('error', 'No se puede eliminar: el establecimiento tiene haciendas asociadas.');
         }
 
+        // Si fuera el único campo de un usuario, al borrarlo ese usuario pasaría a ver todos
+        if ($usuarios = $establecimiento->usuarios()->orderBy('name')->pluck('name')->implode(', ')) {
+            return back()->with('error', "No se puede eliminar: está asignado a {$usuarios}. Quitáselo antes desde Usuarios.");
+        }
+
         $establecimiento->delete();
 
         return redirect()->route('establecimientos.index')

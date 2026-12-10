@@ -96,6 +96,7 @@
               </th>
               <th>Roles</th>
               <th>Reportes</th>
+              <th>Campos (Ganadería)</th>
               <th class="text-end" style="width: 170px;">Acciones</th>
             </tr>
           </thead>
@@ -140,6 +141,18 @@
                   @endif
                 </td>
 
+                <td>
+                  @if (! $esAdmin && $user->establecimientos->isNotEmpty())
+                    @foreach ($user->establecimientos->sortBy('nombre') as $e)
+                      <span class="badge text-bg-light border">{{ str_replace('_', ' ', $e->nombre) }}</span>
+                    @endforeach
+                  @elseif ($esAdmin || $userRoles->contains('ganadero') || $userReportes->contains('reporte_ganadero'))
+                    <span class="text-muted small">Todos</span>
+                  @else
+                    <span class="text-muted">—</span>
+                  @endif
+                </td>
+
                 <td class="text-end">
                   <a href="{{ route('users.edit', $user->id) }}" class="btn btn-sm btn-outline-primary">
                     <i class="fa-solid fa-pen"></i> Editar
@@ -157,7 +170,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="5" class="text-center text-muted py-4">No hay usuarios para mostrar.</td>
+                <td colspan="6" class="text-center text-muted py-4">No hay usuarios para mostrar.</td>
               </tr>
             @endforelse
           </tbody>

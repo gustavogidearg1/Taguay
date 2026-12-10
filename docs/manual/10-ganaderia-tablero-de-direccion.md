@@ -2,7 +2,7 @@
 
 El tablero responde a una pregunta: **¿cuánta hacienda tenemos y cómo fue cambiando?** Muestra el stock al cierre de un período, su evolución mes a mes y de dónde sale la diferencia. Se arma solo con lo que se carga en el módulo (capítulos 06 a 09): no hay que cargar nada aparte.
 
-**Quién lo ve:** los usuarios que tienen tildado el reporte **Ganadería** en *Usuarios*, y el Administrador. No hace falta tener el rol Ganadero.
+**Quién lo ve:** los usuarios que tienen tildado el reporte **Ganadería** en *Usuarios*, y el Administrador. No hace falta tener el rol Ganadero. Si el usuario está limitado a algunos establecimientos, el tablero muestra solo esos (ver el capítulo 01, punto 8).
 
 **Cómo se llega:** desde **Ganadería → Tablero de hacienda**. Por ahora la tarjeta **Ganadería** del Home sigue abriendo el Power BI *Resultado Ganadero*.
 
@@ -50,7 +50,7 @@ Una tabla que explica la diferencia entre el stock al inicio y al cierre, **conc
 | **Mortandad** | Restan. |
 | **Engorde (pesadas)** | Los kilos que sumaron las pesadas. Solo cambia los kilos. |
 | **Ajustes de recuento** | Las correcciones de conteo. |
-| **Traslados entre establecimientos (neto)** | Solo aparece al filtrar un establecimiento: lo que entró menos lo que salió hacia otros campos de Taguay. |
+| **Traslados entre establecimientos (neto)** | Solo aparece al mirar algunos establecimientos y no todos: lo que entró menos lo que salió hacia otros campos de Taguay. |
 
 **Stock al inicio + cada concepto = stock al cierre.** Los traslados y los cambios de categoría dentro de Taguay no cambian el total.
 

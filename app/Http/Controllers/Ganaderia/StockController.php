@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Categoria;
-use App\Models\Establecimiento;
 use App\Support\Ganaderia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class StockController extends Controller
 {
+    use LimitaPorEstablecimiento;
+
     public function index(Request $request)
     {
         $filtros = $this->filtros($request);
@@ -32,7 +34,7 @@ class StockController extends Controller
             'filas' => $filas,
             'totales' => $totales,
             'filtros' => $filtros,
-            'establecimientos' => Establecimiento::orderBy('nombre')->get(),
+            'establecimientos' => $this->establecimientosVisibles()->get(),
             'categorias' => Categoria::orderBy('orden')->orderBy('nombre')->get(),
             'tenencias' => Ganaderia::TENENCIAS,
         ]);
@@ -86,7 +88,7 @@ class StockController extends Controller
 
     private function consulta(array $f)
     {
-        return DB::table('hacienda_movimientos as m')
+        return $this->limitar(DB::table('hacienda_movimientos as m'), 'm.establecimiento_id')
             ->join('tropas as t', 't.id', '=', 'm.tropa_id')
             ->join('establecimientos as e', 'e.id', '=', 'm.establecimiento_id')
             ->join('depositos as d', 'd.id', '=', 'm.deposito_id')
@@ -98,7 +100,7 @@ class StockController extends Controller
             ->when($f['tenencia'], fn ($q, $v) => $q->where('t.tenencia', $v))
             ->groupBy('e.id', 'e.nombre', 'd.id', 'd.nombre', 'd.superficie_ha', 'c.id', 'c.nombre', 'c.grupo', 'c.orden', 't.tenencia', 'o.id', 'o.name')
             ->havingRaw('SUM(m.cabezas) <> 0')
-            ->orderBy('e.nombre')->orderBy('d.nombre')->orderBy('c.orden')->orderBy('c.nombre')->orderBy('t.tenencia')
+            ->orderBy('e.nombre')->orderBy('d.nombre')->orderBy('c.orden')->orderBy('c.nombre')->orderBy('t.tenencia')->orderBy('o.name')
             ->selectRaw('e.nombre as establecimiento, d.nombre as deposito, d.superficie_ha, c.nombre as categoria, c.grupo, t.tenencia, o.name as propietario, SUM(m.cabezas) as cabezas, SUM(m.kilos) as kilos');
     }
 }
