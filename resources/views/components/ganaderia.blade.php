@@ -221,7 +221,7 @@
 
 {{-- POWER BI --}}
 <div class="iframe-container">
-    <iframe title="Resultado Ganadero" width="600" height="373.5" src="https://app.powerbi.com/view?r=eyJrIjoiOTkyMTQzM2MtMzVhNS00MjQ3LThiM2EtOWUxNmJmZjk2MDk2IiwidCI6ImZmZDgyMjAxLWJjNzUtNDA5OS05MjkzLWRlNDdiMzkyNmM5YiIsImMiOjR9" frameborder="0" allowFullScreen="true"></iframe>
+    <iframe id="powerbiFrame" title="Resultado Ganadero" width="600" height="373.5" src="https://app.powerbi.com/view?r=eyJrIjoiOTkyMTQzM2MtMzVhNS00MjQ3LThiM2EtOWUxNmJmZjk2MDk2IiwidCI6ImZmZDgyMjAxLWJjNzUtNDA5OS05MjkzLWRlNDdiMzkyNmM5YiIsImMiOjR9" frameborder="0" allowFullScreen="true"></iframe>
 
 </div>
 

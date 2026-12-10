@@ -21,6 +21,7 @@ El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda
 | Opción | Para qué |
 |---|---|
 | **Cargar movimiento** | Registrar lo que pasó. Está pensada para el celular. |
+| **Tablero de hacienda** | Para Dirección: el stock y su evolución en un período (ver el capítulo 10). Solo con el reporte *Ganadería* tildado. |
 | **Stock de hacienda** | Cuánta hacienda hay, a hoy o a cualquier fecha. |
 | **Tropas** | Listado de tropas y la ficha de cada una, con su historial. |
 | **Pesadas y GMD** | Cuánto está engordando cada tropa (ver el capítulo 07). |

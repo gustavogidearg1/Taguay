@@ -196,6 +196,13 @@
                             <i class="fa-solid fa-plus me-2 text-success"></i> Cargar movimiento
                         </a>
                     </li>
+                    @can('reporte_ganadero')
+                        <li>
+                            <a class="dropdown-item" href="{{ route('ganaderia.tablero') }}">
+                                <i class="fa-solid fa-chart-column me-2"></i> Tablero de hacienda
+                            </a>
+                        </li>
+                    @endcan
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <a class="dropdown-item" href="{{ route('ganaderia.stock') }}">

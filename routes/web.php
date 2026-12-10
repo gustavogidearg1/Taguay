@@ -93,7 +93,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('agricola.index')
         ->middleware('permission:ver_agricola');
 
-    // Reporte de Ganadería (tarjeta del Home)
+    // Reporte de Ganadería (tarjeta del Home): Power BI "Resultado Ganadero"
     Route::view('/ganadero', 'components.ganaderia')
         ->name('ganadero.index')
         ->middleware('permission:reporte_ganadero');
@@ -250,6 +250,13 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
         ->name('movimientos.precio')->middleware('role:admin');
 
     Route::get('organizaciones/buscar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'buscarOrganizaciones'])->name('organizaciones.buscar');
+});
+
+// Tablero de Dirección de Ganadería: con el permiso del reporte (no hace falta ver_ganadero).
+// Por ahora se entra solo desde el menú Ganadería; la tarjeta del Home sigue abriendo el Power BI.
+Route::middleware(['auth', 'permission:reporte_ganadero'])->prefix('ganaderia')->name('ganaderia.')->controller(\App\Http\Controllers\Ganaderia\TableroController::class)->group(function () {
+    Route::get('tablero', 'index')->name('tablero');
+    Route::get('tablero/exportar', 'exportar')->name('tablero.exportar');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('ganaderia')->name('ganaderia.')->group(function () {
