@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
 use App\Mail\IngresoHaciendaMail;
+use App\Models\Alimento;
 use App\Models\Categoria;
 use App\Models\CausaMortandad;
 use App\Models\Deposito;
@@ -12,6 +13,7 @@ use App\Models\HaciendaMovimiento;
 use App\Models\Organizacion;
 use App\Models\ProductoSanitario;
 use App\Models\Tropa;
+use App\Services\Ganaderia\AlimentacionService;
 use App\Services\Ganaderia\HaciendaService;
 use App\Services\Ganaderia\SanidadService;
 use App\Support\Ganaderia;
@@ -22,12 +24,12 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 /**
- * Movimientos de hacienda: la carga (ingreso, traslado, sanidad, pesada, mortandad, salida, cambio de categoría, ajuste)
+ * Movimientos de hacienda: la carga (ingreso, traslado, alimentación, sanidad, pesada, mortandad, salida, cambio de categoría, ajuste)
  * y el listado. Las reglas de stock están en App\Services\Ganaderia\HaciendaService.
  */
 class MovimientoController extends Controller
 {
-    public function __construct(private HaciendaService $hacienda, private SanidadService $sanidad)
+    public function __construct(private HaciendaService $hacienda, private SanidadService $sanidad, private AlimentacionService $alimentacion)
     {
     }
 
@@ -89,6 +91,9 @@ class MovimientoController extends Controller
             'tiposTratamiento' => Ganaderia::TIPOS_TRATAMIENTO,
             'vias' => Ganaderia::VIAS_APLICACION,
             'salidasConCarencia' => Ganaderia::SALIDAS_CON_CARENCIA,
+            'alimentos' => Alimento::where('activo', true)->orderBy('nombre')->get(),
+            'ingresosConPrecio' => Ganaderia::INGRESOS_CON_PRECIO,
+            'salidasConPrecio' => Ganaderia::SALIDAS_CON_PRECIO,
         ]);
     }
 
@@ -112,6 +117,11 @@ class MovimientoController extends Controller
             'documento_numero' => ['nullable', 'string', 'max:60'],
             'observacion' => ['nullable', 'string', 'max:2000'],
         ];
+        // Precio de la compra o de la venta: por kilo o el importe total (uno de los dos alcanza)
+        $precios = [
+            'precio_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'importe' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+        ];
         $reglaTropa = ['required', Rule::exists('tropas', 'id')->where('estado', 'activa')];
         $mensajes = [
             'tropa_id.required' => 'Elegí la tropa.',
@@ -124,7 +134,7 @@ class MovimientoController extends Controller
 
         switch ($tipo) {
             case 'ingreso':
-                $d = $request->validate($comunes + [
+                $d = $request->validate($comunes + $precios + [
                     'subtipo' => ['required', Rule::in(array_keys(Ganaderia::ORIGENES_INGRESO))],
                     'categoria_id' => ['required', 'exists:categorias,id'],
                     'deposito_id' => ['required', Rule::exists('depositos', 'id')->where('activo', true)],
@@ -138,6 +148,9 @@ class MovimientoController extends Controller
 
                 $d['fecha'] = $request->input('fecha');
                 $d['tenencia'] = $d['subtipo'] === 'hoteleria' ? 'terceros' : 'propia';
+                if (! in_array($d['subtipo'], Ganaderia::INGRESOS_CON_PRECIO, true)) {
+                    unset($d['precio_kg'], $d['importe']);   // hotelería y nacimiento no tienen precio de compra
+                }
                 $d['origen_carga'] = $origen;
 
                 $tropa = $this->hacienda->ingreso($d, $userId);
@@ -177,7 +190,7 @@ class MovimientoController extends Controller
                 return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Mortandad registrada: {$d['cabezas']} cabezas en la tropa {$tropa->codigo}.");
 
             case 'salida':
-                $d = $request->validate($comunes + [
+                $d = $request->validate($comunes + $precios + [
                     'tropa_id' => $reglaTropa,
                     'subtipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_SALIDA))],
                     'cabezas' => ['required', 'integer', 'min:1'],
@@ -190,6 +203,9 @@ class MovimientoController extends Controller
                 $tropa = Tropa::findOrFail($d['tropa_id']);
                 $d['fecha'] = $request->input('fecha');
                 $d['origen_carga'] = $origen;
+                if (! in_array($d['subtipo'], Ganaderia::SALIDAS_CON_PRECIO, true)) {
+                    unset($d['precio_kg'], $d['importe']);   // devolución y consumo no tienen precio de venta
+                }
 
                 // Carencia: si la tropa va a faena y todavía no cumplió el retiro de un producto, hay que confirmarlo
                 if (in_array($d['subtipo'], Ganaderia::SALIDAS_CON_CARENCIA, true) && ($car = $this->sanidad->carenciaVigente($tropa, $d['fecha']))) {
@@ -204,6 +220,28 @@ class MovimientoController extends Controller
                 $this->hacienda->salida($tropa, $d, $userId);
 
                 return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', "Salida registrada: {$d['cabezas']} cabezas de la tropa {$tropa->codigo}.");
+
+            case 'alimentacion':
+                $d = $request->validate([
+                    'tropa_id' => $reglaTropa,
+                    'alimento_id' => ['required', Rule::exists('alimentos', 'id')->where('activo', true)],
+                    'cantidad' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
+                    'precio_unitario' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+                    'observacion' => ['nullable', 'string', 'max:2000'],
+                ], $mensajes + [
+                    'alimento_id.required' => 'Elegí el alimento. Si falta, el administrador lo agrega en ABM → Ganadería → Alimentos.',
+                    'cantidad.required' => 'Indicá la cantidad entregada.',
+                ]);
+
+                $tropa = Tropa::findOrFail($d['tropa_id']);
+                $d['fecha'] = $request->input('fecha');
+                $d['origen_carga'] = $origen;
+                $a = $this->alimentacion->registrar($tropa, $d, $userId);
+
+                $mensaje = "Alimentación registrada en la tropa {$tropa->codigo}: {$a->cantidad_texto} de {$a->alimento->nombre}";
+                $mensaje .= $a->importe !== null ? ' por $ ' . number_format((float) $a->importe, 0, ',', '.') . '.' : ', sin precio (el administrador lo puede cargar en el catálogo).';
+
+                return redirect()->route('ganaderia.tropas.show', $tropa)->with('success', $mensaje);
 
             case 'sanidad':
                 $d = $request->validate([
@@ -313,6 +351,27 @@ class MovimientoController extends Controller
             : redirect()->route('ganaderia.tropas.index');
 
         return $destino->with('success', 'Movimiento eliminado.');
+    }
+
+    /**
+     * Completa o corrige el precio de una compra (ingreso o apertura) o de una venta.
+     * Solo el administrador (lo controla la ruta).
+     */
+    public function precio(Request $request, HaciendaMovimiento $movimiento)
+    {
+        $conPrecio = $movimiento->tipo === 'apertura'
+            || ($movimiento->tipo === 'ingreso' && in_array($movimiento->subtipo, Ganaderia::INGRESOS_CON_PRECIO, true))
+            || ($movimiento->tipo === 'salida' && in_array($movimiento->subtipo, Ganaderia::SALIDAS_CON_PRECIO, true));
+        abort_unless($conPrecio, 422);
+
+        $d = $request->validate([
+            'precio_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'importe' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+        ]);
+
+        $this->hacienda->actualizarPrecio($movimiento, $d);
+
+        return redirect()->route('ganaderia.tropas.show', $movimiento->tropa_id)->with('success', 'Precio actualizado.');
     }
 
     /** Buscador de organizaciones (vendedor, consignatario, cliente, propietario): hay miles. */

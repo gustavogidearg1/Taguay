@@ -25,6 +25,8 @@ El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda
 | **Tropas** | Listado de tropas y la ficha de cada una, con su historial. |
 | **Pesadas y GMD** | Cuánto está engordando cada tropa (ver el capítulo 07). |
 | **Sanidad** | Vacunas, desparasitaciones y tratamientos de todas las tropas (ver el capítulo 08). |
+| **Alimentación** | Las entregas de alimento a todas las tropas (ver el capítulo 09). |
+| **Costos** | Costo de cada tropa y resultado de las ventas (ver el capítulo 09). |
 | **Alertas sanitarias** | Lo que hay que atender: próximas aplicaciones, mortandad alta, carencias (ver el capítulo 08). El número rojo junto a *Ganadería* cuenta estas alertas. |
 | **Movimientos** | Todos los movimientos cargados, con filtros. |
 | Haciendas (historial) | Los registros anteriores a este módulo. Solo consulta. |
@@ -38,6 +40,7 @@ Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo t
 | **Ingreso** | Entra hacienda: compra, recepción de hotelería o nacimiento | **Suma.** Crea una tropa nueva. |
 | **Traslado** | La tropa (o una parte) cambia de depósito | No cambia el total |
 | **Pesada** | Se pesó la tropa o una muestra (ver el capítulo 07) | No cambia las cabezas; actualiza los kilos |
+| **Alimentación** | Entrega de alimento a una tropa (ver el capítulo 09) | No cambia el stock; suma al costo |
 | **Sanidad** | Vacunación, desparasitación o tratamiento (ver el capítulo 08) | No cambia el stock |
 | **Mortandad** | Mueren animales | **Resta** |
 | **Salida / Venta** | Venta a frigorífico o consignatario, devolución de hotelería, consumo propio | **Resta** |
@@ -52,6 +55,7 @@ Se elige **qué pasó** y aparecen solo los campos que hacen falta. Cada campo t
 - **Traslado o cambio de categoría de una parte:** si se indican menos cabezas que las de la tropa, esos animales forman una **tropa nueva**. Si se deja vacío, se mueve toda la tropa.
 - **Mortandad:** la **causa** se elige de una lista. El detalle va en la observación.
 - **Salida — kilos reales:** si se pesó al cargar, se pone ese peso. Si no, el sistema usa el peso promedio de la tropa.
+- **Precio de compra y de venta:** en un ingreso por compra y en una venta a frigorífico o consignatario se puede poner el precio por kg o el importe total (ver el capítulo 09).
 - **Ajuste:** el **motivo es obligatorio**.
 - **Vendedor, cliente, consignatario y propietario:** se buscan escribiendo parte del nombre y se eligen de la lista.
 
@@ -72,6 +76,7 @@ Entrando a una tropa se ve:
 - **Cabezas, kilos, kilos por cabeza y mortandad** (cantidad y porcentaje sobre las ingresadas).
 - Categoría, ubicación actual, tenencia y propietario.
 - El **peso y la GMD** (capítulo 07) y la **sanidad**, con la carencia vigente y el costo sanitario (capítulo 08).
+- La **alimentación** y los **costos y resultado** de la tropa (capítulo 09).
 - El **historial**: cada movimiento con su fecha, cantidad, quién lo cargó y cuándo.
 
 Lo único que se edita en la ficha es el **nombre** y la **observación**.
@@ -90,6 +95,7 @@ En **ABM → Ganadería**:
 | **Depósitos** | Los potreros y corrales de cada establecimiento, con su superficie. |
 | **Causas de mortandad** | La lista que aparece al cargar una muerte. |
 | **Productos sanitarios** | Vacunas, antiparasitarios y medicamentos, con su dosis sugerida y sus días de carencia (ver el capítulo 08). |
+| **Alimentos** | Maíz, silo, rollos, balanceado… con su unidad y su precio vigente (ver el capítulo 09). |
 
 Lo que ya se usó **no se puede eliminar**, para no perder el historial: se **desactiva** y deja de aparecer en las cargas.
 

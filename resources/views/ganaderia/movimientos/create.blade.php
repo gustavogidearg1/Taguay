@@ -44,7 +44,7 @@
                     </div>
 
                     {{-- Tropa (todo menos ingreso) --}}
-                    <div class="col-12 col-md-8" data-tipos="traslado sanidad pesada mortandad salida cambio_categoria ajuste">
+                    <div class="col-12 col-md-8" data-tipos="traslado alimentacion sanidad pesada mortandad salida cambio_categoria ajuste">
                         <label class="form-label fw-semibold">Tropa <span class="text-danger">*</span></label>
                         <select name="tropa_id" id="tropa_id" class="form-select form-select-lg">
                             <option value="">Seleccionar…</option>
@@ -136,6 +136,10 @@
                         <div class="col-12 col-md-6" data-origen="compra">
                             @include('ganaderia._buscar_organizacion', ['campo' => 'vendedor_id', 'etiqueta' => 'Vendedor', 'ayuda' => 'Opcional. A quién se le compró.'])
                         </div>
+                        {{-- Precio de compra: es el primer costo de la tropa --}}
+                        <div class="col-12" data-origen="compra">
+                            @include('ganaderia.movimientos._precio', ['id' => 'Ingreso', 'titulo' => 'Precio de compra', 'ayuda' => 'Opcional, pero sin él el costo de la tropa no incluye la compra. Si no lo sabés, el administrador lo completa después.'])
+                        </div>
                     </div>
                 </div>
 
@@ -160,6 +164,44 @@
                             <label class="form-label fw-semibold">Cabezas</label>
                             <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric" placeholder="Toda la tropa">
                             <div class="form-text">Vacío = se mueve toda la tropa. Si ponés una parte, esos animales forman una tropa nueva.</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= ALIMENTACIÓN ================= --}}
+                <div data-tipos="alimentacion" class="bloque">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Alimento <span class="text-danger">*</span></label>
+                            <select name="alimento_id" id="alimentoSel" class="form-select form-select-lg">
+                                <option value="">Seleccionar…</option>
+                                @foreach ($alimentos as $a)
+                                    <option value="{{ $a->id }}" data-unidad="{{ $a->unidad }}" data-precio="{{ $a->precio !== null ? (float) $a->precio : '' }}"
+                                            data-kg="{{ $a->factorKilos() ?? '' }}" @selected((string) old('alimento_id') === (string) $a->id)>
+                                        {{ $a->nombre }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Si falta, el administrador lo agrega en ABM → Ganadería → Alimentos.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Cantidad entregada <span class="text-danger">*</span></label>
+                            <div class="input-group input-group-lg">
+                                <input type="number" name="cantidad" id="cantidadAlim" class="form-control" value="{{ old('cantidad') }}" min="0.01" step="0.01" inputmode="decimal">
+                                <span class="input-group-text" id="unidadAlim">kg</span>
+                            </div>
+                            <div class="form-text">Lo que se le dio a toda la tropa en esta entrega.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Precio por <span id="unidadPrecioAlim">kg</span></label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text">$</span>
+                                <input type="number" name="precio_unitario" id="precioAlim" class="form-control" value="{{ old('precio_unitario') }}" min="0" step="0.01" inputmode="decimal">
+                            </div>
+                            <div class="form-text" id="ayudaPrecioAlim">Vacío = el precio vigente del catálogo.</div>
+                        </div>
+                        <div class="col-12 col-md-6 d-flex align-items-end">
+                            <div class="info-tropa w-100" id="resultadoAlim" hidden></div>
                         </div>
                     </div>
                 </div>
@@ -336,12 +378,12 @@
                         </div>
                         <div class="col-6 col-md-4">
                             <label class="form-label fw-semibold">Cabezas <span class="text-danger">*</span></label>
-                            <input type="number" name="cabezas" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
+                            <input type="number" name="cabezas" id="cabezasSalida" class="form-control form-control-lg" value="{{ old('cabezas') }}" min="1" step="1" inputmode="numeric">
                             <div class="form-text">Cuántas salen.</div>
                         </div>
                         <div class="col-6 col-md-4">
                             <label class="form-label fw-semibold">Kilos reales</label>
-                            <input type="number" name="kilos" class="form-control form-control-lg" value="{{ old('kilos') }}" min="1" step="0.01" inputmode="decimal" placeholder="Opcional">
+                            <input type="number" name="kilos" id="kilosSalida" class="form-control form-control-lg" value="{{ old('kilos') }}" min="1" step="0.01" inputmode="decimal" placeholder="Opcional">
                             <div class="form-text">Si se pesó al cargar. Si no, se usa el peso promedio de la tropa.</div>
                         </div>
                         {{-- Aviso de carencia: solo si la tropa está en carencia y la salida va a faena --}}
@@ -354,6 +396,10 @@
                                 </div>
                                 <div class="small mt-1">Queda registrado en la observación del movimiento.</div>
                             </div>
+                        </div>
+                        {{-- Precio de venta: solo en las ventas (frigorífico o consignatario) --}}
+                        <div class="col-12" id="preciosSalida" hidden>
+                            @include('ganaderia.movimientos._precio', ['id' => 'Salida', 'titulo' => 'Precio de venta', 'ayuda' => 'Opcional. Con el precio, el sistema calcula el resultado de la venta (venta − costo de lo vendido).'])
                         </div>
                         <div class="col-12 col-md-6">
                             @include('ganaderia._buscar_organizacion', ['campo' => 'cliente_id', 'etiqueta' => 'Cliente', 'ayuda' => 'Opcional. Frigorífico o comprador.'])
@@ -464,6 +510,7 @@
     .bloque { margin-top: 18px; }
     [data-tipos][hidden], [data-origen][hidden] { display: none !important; }
     .unidad-dosis { max-width: 90px; }
+    .precio-caja { border: 1px solid #dee2e6; border-radius: 12px; padding: 12px 14px; background: #fff; }
     .info-tropa { border: 1px solid #badcc4; background: #edf8f0; border-radius: 12px; padding: 10px 14px; font-size: .95rem; }
     .org-buscador .org-resultados { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: 260px; overflow-y: auto; }
     .org-buscador .org-limpiar { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #6c757d; }
@@ -709,9 +756,96 @@ document.addEventListener('DOMContentLoaded', function () {
     fechaInput.addEventListener('input', revisarCarencia);
     radios.forEach(r => r.addEventListener('change', revisarCarencia));
 
+    // ---------- Alimentación: unidad, precio vigente y cuánto es por cabeza ----------
+    const selAlim = document.getElementById('alimentoSel');
+    const cantAlim = document.getElementById('cantidadAlim');
+    const precioAlim = document.getElementById('precioAlim');
+    const resAlim = document.getElementById('resultadoAlim');
+    function calcularAlimento() {
+        const a = selAlim.selectedOptions[0];
+        const unidad = a && a.value ? a.dataset.unidad : 'kg';
+        document.getElementById('unidadAlim').textContent = unidad;
+        document.getElementById('unidadPrecioAlim').textContent = unidad;
+        const vigente = a && a.value && a.dataset.precio !== '' ? Number(a.dataset.precio) : null;
+        precioAlim.placeholder = vigente !== null ? formato(vigente, 2) : '';
+        document.getElementById('ayudaPrecioAlim').textContent = !a || !a.value
+            ? 'Vacío = el precio vigente del catálogo.'
+            : (vigente !== null ? 'Vacío = $ ' + formato(vigente, 2) + ', el precio vigente del catálogo.' : 'Este alimento no tiene precio en el catálogo: escribilo o queda sin costo.');
+
+        const cant = parseFloat(cantAlim.value);
+        if (!(cant > 0) || !a || !a.value || cantAlim.disabled) { resAlim.hidden = true; return; }
+
+        const precio = precioAlim.value !== '' ? parseFloat(precioAlim.value) : vigente;
+        const o = selTropa.selectedOptions[0];
+        const cabezas = o && o.value ? Number(o.dataset.cabezas) : 0;
+        const kilos = a.dataset.kg !== '' ? cant * Number(a.dataset.kg) : null;
+        let texto = kilos !== null ? '<strong>' + formato(kilos) + ' kg</strong>' + (cabezas > 0 ? ' · ' + formato(kilos / cabezas, 1) + ' kg por cabeza' : '') : '<strong>' + formato(cant, 2) + ' ' + unidad + '</strong>';
+        if (precio !== null) {
+            texto += '<br><span class="text-success fw-semibold">$ ' + formato(precio * cant) + '</span>'
+                + (cabezas > 0 ? ' <span class="text-muted">($ ' + formato(precio * cant / cabezas) + ' por cabeza)</span>' : '');
+        } else {
+            texto += '<br><span class="text-warning-emphasis">Sin precio: no suma al costo.</span>';
+        }
+        resAlim.innerHTML = texto;
+        resAlim.hidden = false;
+    }
+    [cantAlim, precioAlim].forEach(el => el.addEventListener('input', calcularAlimento));
+    selAlim.addEventListener('change', calcularAlimento);
+    selTropa.addEventListener('change', calcularAlimento);
+    radios.forEach(r => r.addEventListener('change', calcularAlimento));
+
+    // ---------- Precio de compra o de venta: precio por kg ↔ importe total ----------
+    // Se escribe uno de los dos; el otro se muestra calculado (si se escriben los dos, manda el importe).
+    function kilosDe(id) {
+        if (id === 'Ingreso') return parseFloat(document.getElementById('kilosIngreso').value) || 0;
+        const reales = parseFloat(document.getElementById('kilosSalida').value);
+        if (reales > 0) return reales;
+        const o = selTropa.selectedOptions[0];
+        const cab = parseFloat(document.getElementById('cabezasSalida').value);
+        return o && o.value && cab > 0 && Number(o.dataset.cabezas) > 0 ? cab * Number(o.dataset.kilos) / Number(o.dataset.cabezas) : 0;
+    }
+    const ayudasPrecio = {};
+    function calcularPrecio(id) {
+        const pk = document.getElementById('precioKg' + id), imp = document.getElementById('importe' + id);
+        const res = document.getElementById('resultadoPrecio' + id);
+        ayudasPrecio[id] ??= res.textContent;
+        const kilos = kilosDe(id), p = parseFloat(pk.value), i = parseFloat(imp.value);
+        pk.placeholder = ''; imp.placeholder = '';
+        if (i > 0 && kilos > 0) {
+            pk.placeholder = formato(i / kilos, 2);
+            res.innerHTML = '<strong>$ ' + formato(i / kilos, 2) + ' por kg</strong> sobre ' + formato(kilos) + ' kg.';
+        } else if (p > 0 && kilos > 0) {
+            imp.placeholder = formato(p * kilos);
+            res.innerHTML = '<strong>Importe: $ ' + formato(p * kilos) + '</strong> (' + formato(kilos) + ' kg × $ ' + formato(p, 2) + ').';
+        } else {
+            res.textContent = ayudasPrecio[id];
+        }
+    }
+    ['Ingreso', 'Salida'].forEach(function (id) {
+        ['precioKg' + id, 'importe' + id].forEach(el => document.getElementById(el).addEventListener('input', () => calcularPrecio(id)));
+    });
+    ['kilosIngreso', 'kilosSalida', 'cabezasSalida'].forEach(el => document.getElementById(el).addEventListener('input', () => { calcularPrecio('Ingreso'); calcularPrecio('Salida'); }));
+    selTropa.addEventListener('change', () => calcularPrecio('Salida'));
+
+    // El precio de venta solo se pide en las ventas (no en devoluciones ni consumo propio)
+    const salidasPrecio = @json($salidasConPrecio);
+    function aplicarPrecioSalida() {
+        const tipo = form.querySelector('input[name="tipo"]:checked')?.value;
+        const visible = tipo === 'salida' && salidasPrecio.includes(tipoSalida.value);
+        const caja = document.getElementById('preciosSalida');
+        caja.hidden = !visible;
+        caja.querySelectorAll('input').forEach(el => { el.disabled = !visible; });
+    }
+    tipoSalida.addEventListener('change', aplicarPrecioSalida);
+    radios.forEach(r => r.addEventListener('change', aplicarPrecioSalida));
+
     aplicarTipo();
     calcularPesada();
     revisarCarencia();
+    calcularAlimento();
+    aplicarPrecioSalida();
+    calcularPrecio('Ingreso');
+    calcularPrecio('Salida');
 });
 </script>
 @endsection

@@ -239,6 +239,16 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::delete('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'destroy'])
         ->name('tratamientos.destroy')->middleware('role:admin');
 
+    // Etapa 4: alimentación y costos (la entrega de alimento se carga desde "Cargar movimiento")
+    Route::get('alimentacion', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'index'])->name('alimentacion.index');
+    Route::get('alimentacion/exportar', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'exportar'])->name('alimentacion.exportar');
+    Route::delete('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'destroy'])
+        ->name('alimentacion.destroy')->middleware('role:admin');
+    Route::get('costos', [\App\Http\Controllers\Ganaderia\CostoController::class, 'index'])->name('costos.index');
+    Route::get('costos/exportar', [\App\Http\Controllers\Ganaderia\CostoController::class, 'exportar'])->name('costos.exportar');
+    Route::patch('movimientos/{movimiento}/precio', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'precio'])
+        ->name('movimientos.precio')->middleware('role:admin');
+
     Route::get('organizaciones/buscar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'buscarOrganizaciones'])->name('organizaciones.buscar');
 });
 
@@ -254,4 +264,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('ganaderia')->name('ganaderia.
 
     Route::resource('productos-sanitarios', \App\Http\Controllers\Abm\ProductoSanitarioController::class)
         ->only(['index', 'store', 'update', 'destroy'])->parameters(['productos-sanitarios' => 'producto']);
+
+    Route::resource('alimentos', \App\Http\Controllers\Abm\AlimentoController::class)
+        ->only(['index', 'store', 'update', 'destroy'])->parameters(['alimentos' => 'alimento']);
 });

@@ -226,6 +226,16 @@
                         </a>
                     </li>
                     <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.alimentacion.index') }}">
+                            <i class="fa-solid fa-wheat-awn me-2"></i> Alimentación
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.costos.index') }}">
+                            <i class="fa-solid fa-coins me-2"></i> Costos
+                        </a>
+                    </li>
+                    <li>
                         <a class="dropdown-item" href="{{ route('ganaderia.movimientos.index') }}">
                             <i class="fa-solid fa-list-check me-2"></i> Movimientos
                         </a>
@@ -359,6 +369,9 @@
                                                         </a>
                                                         <a class="dropdown-item" href="{{ route('ganaderia.productos-sanitarios.index') }}">
                                                             <i class="fa-solid fa-syringe me-2"></i> Productos sanitarios
+                                                        </a>
+                                                        <a class="dropdown-item" href="{{ route('ganaderia.alimentos.index') }}">
+                                                            <i class="fa-solid fa-wheat-awn me-2"></i> Alimentos
                                                         </a>
                                                     </div>
                                                 </div>

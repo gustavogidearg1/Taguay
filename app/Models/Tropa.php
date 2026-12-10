@@ -56,6 +56,11 @@ class Tropa extends Model
         return $this->hasMany(Tratamiento::class);
     }
 
+    public function alimentaciones()
+    {
+        return $this->hasMany(Alimentacion::class);
+    }
+
     public function creador()
     {
         return $this->belongsTo(User::class, 'created_by');

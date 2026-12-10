@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Categoria;
 use App\Models\Establecimiento;
 use App\Models\Tropa;
+use App\Services\Ganaderia\CostoService;
 use App\Services\Ganaderia\PesoService;
 use App\Services\Ganaderia\SanidadService;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ class TropaController extends Controller
         ]);
     }
 
-    public function show(Tropa $tropa, PesoService $peso, SanidadService $sanidad)
+    public function show(Tropa $tropa, PesoService $peso, SanidadService $sanidad, CostoService $costos)
     {
         $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario', 'creador']);
 
@@ -65,6 +66,8 @@ class TropaController extends Controller
             'tratamientos' => $tratamientos = $sanidad->tratamientosDeLaTropa($tropa),
             'carencia' => $sanidad->carenciaVigente($tropa),
             'costoSanitario' => $sanidad->costo($tratamientos),
+            'alimentaciones' => $tropa->alimentaciones()->with(['alimento', 'user'])->orderByDesc('fecha')->orderByDesc('id')->get(),
+            'costos' => $costos->tropa($tropa),   // compra, sanidad, alimentación, ventas y resultado
         ]);
     }
 

@@ -38,6 +38,7 @@ class Ganaderia
     public const TIPOS_CARGA = [
         'ingreso'          => ['label' => 'Ingreso',             'ayuda' => 'Entra hacienda: compra, hotelería o nacimiento. Crea una tropa nueva.'],
         'traslado'         => ['label' => 'Traslado',            'ayuda' => 'La tropa (o una parte) cambia de depósito. No cambia el stock total.'],
+        'alimentacion'     => ['label' => 'Alimentación',        'ayuda' => 'Entrega de alimento a una tropa: grano, silo, rollos, balanceado... No cambia el stock; suma al costo de la tropa.'],
         'sanidad'          => ['label' => 'Sanidad',             'ayuda' => 'Vacunación, desparasitación o tratamiento. No cambia el stock; si el producto tiene carencia, la tropa queda marcada.'],
         'pesada'           => ['label' => 'Pesada',              'ayuda' => 'Se pesó la tropa o una muestra. Actualiza su peso y permite calcular la ganancia diaria (GMD).'],
         'mortandad'        => ['label' => 'Mortandad',           'ayuda' => 'Muerte de animales. Resta del stock.'],
@@ -113,6 +114,31 @@ class Ganaderia
 
     /** Alerta de causa repetida: misma causa, mismo establecimiento, N veces en el período. */
     public const ALERTA_CAUSA_REPETIDA = 3;
+
+    /** Tipos de alimento. */
+    public const TIPOS_ALIMENTO = [
+        'grano'       => 'Grano (maíz, sorgo...)',
+        'silo'        => 'Silo',
+        'rollo'       => 'Rollo o fardo',
+        'balanceado'  => 'Balanceado',
+        'nucleo'      => 'Núcleo, sales o minerales',
+        'subproducto' => 'Subproducto (burlanda, expeller...)',
+        'otro'        => 'Otro',
+    ];
+
+    /** Unidades en que se entrega el alimento. Kg y tn se pasan solas a kilos; el resto necesita "kg por unidad". */
+    public const UNIDADES_ALIMENTO = ['kg' => 1, 'tn' => 1000, 'rollo' => null, 'fardo' => null, 'bolsa' => null];
+
+    /** Ingresos y salidas en los que se carga precio (compra y venta). */
+    public const INGRESOS_CON_PRECIO = ['compra'];
+    public const SALIDAS_CON_PRECIO = ['venta_frigorifico', 'venta_consignatario'];
+
+    /** Rubros del costo de una tropa. */
+    public const RUBROS_COSTO = [
+        'compra'       => 'Compra de la hacienda',
+        'sanidad'      => 'Sanidad',
+        'alimentacion' => 'Alimentación',
+    ];
 
     /** De quién es la hacienda. */
     public const TENENCIAS = [

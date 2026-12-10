@@ -118,6 +118,10 @@
     {{-- Sanidad (Etapa 3) --}}
     @include('ganaderia.tropas._sanidad')
 
+    {{-- Alimentación y costos (Etapa 4) --}}
+    @include('ganaderia.tropas._alimentacion')
+    @include('ganaderia.tropas._costos')
+
     {{-- Historial --}}
     <div class="card mat-card">
         <div class="card-header bg-white py-3">
@@ -168,8 +172,39 @@
                                 @if ($m->destino) <div><strong>Destino:</strong> {{ $m->destino }}</div> @endif
                                 @if ($m->transportista || $m->patente) <div><strong>Transporte:</strong> {{ trim(($m->transportista ?? '') . ' ' . ($m->patente ?? '')) }}</div> @endif
                                 @if ($m->documento_numero) <div><strong>{{ $m->documento_tipo ?: 'Documento' }}:</strong> {{ $m->documento_numero }}</div> @endif
+                                @if ($m->importe !== null)
+                                    <div><strong>{{ $m->tipo === 'salida' ? 'Venta' : 'Compra' }}:</strong> $ {{ $n($m->importe) }}{{ $m->precio_kg !== null ? ' ($ ' . $n($m->precio_kg, 2) . ' por kg)' : '' }}</div>
+                                @endif
                                 @if ($m->observacion) <div class="text-muted">{{ $m->observacion }}</div> @endif
                             </div>
+
+                            {{-- Completar o corregir el precio de la compra o de la venta (administrador) --}}
+                            @php
+                                $conPrecio = $m->tipo === 'apertura'
+                                    || ($m->tipo === 'ingreso' && in_array($m->subtipo, Ganaderia::INGRESOS_CON_PRECIO, true))
+                                    || ($m->tipo === 'salida' && in_array($m->subtipo, Ganaderia::SALIDAS_CON_PRECIO, true));
+                            @endphp
+                            @role('admin')
+                                @if ($conPrecio)
+                                    <div class="collapse mt-2" id="precio{{ $m->id }}">
+                                        <form action="{{ route('ganaderia.movimientos.precio', $m) }}" method="POST" class="row g-2 align-items-end">
+                                            @csrf @method('PATCH')
+                                            <div class="col-5 col-md-4">
+                                                <label class="form-label small mb-1">Precio por kg</label>
+                                                <input type="number" name="precio_kg" class="form-control form-control-sm" value="{{ $m->precio_kg !== null ? (float) $m->precio_kg : '' }}" min="0" step="0.01">
+                                            </div>
+                                            <div class="col-7 col-md-4">
+                                                <label class="form-label small mb-1">o importe total</label>
+                                                <input type="number" name="importe" class="form-control form-control-sm" value="" min="0" step="0.01" placeholder="{{ $m->importe !== null ? $n($m->importe) : '' }}">
+                                            </div>
+                                            <div class="col-12 col-md-4">
+                                                <button class="btn btn-sm btn-success w-100">Guardar precio</button>
+                                            </div>
+                                            <div class="col-12 form-text mt-0">Sobre {{ $n(abs($m->kilos)) }} kg. Si se escribe el importe, el precio por kg se calcula solo.</div>
+                                        </form>
+                                    </div>
+                                @endif
+                            @endrole
 
                             <div class="d-flex justify-content-between align-items-center mt-1">
                                 <div class="small text-muted">
@@ -177,6 +212,12 @@
                                     · {{ Ganaderia::ORIGENES_CARGA[$m->origen_carga] ?? $m->origen_carga }}
                                 </div>
                                 @role('admin')
+                                    @if ($conPrecio)
+                                        <button type="button" class="btn btn-sm {{ $m->importe === null ? 'btn-outline-warning' : 'btn-outline-secondary' }} ms-auto me-1" data-bs-toggle="collapse" data-bs-target="#precio{{ $m->id }}"
+                                                title="{{ $m->importe === null ? 'Cargar el precio' : 'Corregir el precio' }}">
+                                            <i class="fa-solid fa-dollar-sign"></i>{{ $m->importe === null ? ' Cargar precio' : '' }}
+                                        </button>
+                                    @endif
                                     @if ($m->id === $ultimoId || ($m->grupo && $movimientos->where('grupo', $m->grupo)->max('id') === $ultimoId))
                                         <form action="{{ route('ganaderia.movimientos.destroy', $m) }}" method="POST"
                                               onsubmit="return confirm('¿Eliminar este movimiento? El stock vuelve a como estaba antes.')">

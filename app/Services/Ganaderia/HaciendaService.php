@@ -53,7 +53,7 @@ class HaciendaService
                 'created_by' => $userId,
             ]);
 
-            $this->renglon($tropa, $tipo, (int) $d['cabezas'], (float) ($d['kilos'] ?? 0), $d['fecha'], $userId, [
+            $this->renglon($tropa, $tipo, (int) $d['cabezas'], (float) ($d['kilos'] ?? 0), $d['fecha'], $userId, $this->precio((float) ($d['kilos'] ?? 0), $d) + [
                 'subtipo' => $tipo === 'apertura' ? null : ($d['subtipo'] ?? 'compra'),
                 'vendedor_id' => $d['vendedor_id'] ?? null,
                 'consignatario_id' => $d['consignatario_id'] ?? null,
@@ -120,7 +120,7 @@ class HaciendaService
                 $kilos = $this->kilosEstimados($tropa, $cabezas, $total);
             }
 
-            $mov = $this->renglon($tropa, 'salida', -$cabezas, -$kilos, $d['fecha'], $userId, [
+            $mov = $this->renglon($tropa, 'salida', -$cabezas, -$kilos, $d['fecha'], $userId, $this->precio($kilos, $d) + [
                 'grupo' => $grupo,
                 'subtipo' => $d['subtipo'] ?? null,
                 'cliente_id' => $d['cliente_id'] ?? null,
@@ -368,6 +368,35 @@ class HaciendaService
     // ------------------------------------------------------------------
 
     /** Agrega un renglón al libro, en la ubicación y categoría ACTUALES de la tropa. */
+    /**
+     * Completa o corrige el precio de una compra (ingreso o apertura) o de una venta (salida).
+     * Se carga el precio por kilo o el importe total: el otro se calcula con los kilos del movimiento.
+     */
+    public function actualizarPrecio(HaciendaMovimiento $mov, array $d): HaciendaMovimiento
+    {
+        $mov->update($this->precio(abs((float) $mov->kilos), $d));
+
+        return $mov;
+    }
+
+    /**
+     * Precio por kilo e importe de una compra o venta. Si viene el importe total, manda el importe
+     * (es lo que dice la factura); si viene solo el precio por kilo, el importe = precio × kilos.
+     */
+    private function precio(float $kilos, array $d): array
+    {
+        $importe = isset($d['importe']) && $d['importe'] !== '' ? (float) $d['importe'] : null;
+        $precioKg = isset($d['precio_kg']) && $d['precio_kg'] !== '' ? (float) $d['precio_kg'] : null;
+
+        if ($importe !== null) {
+            $precioKg = $kilos > 0 ? round($importe / $kilos, 2) : $precioKg;
+        } elseif ($precioKg !== null && $kilos > 0) {
+            $importe = round($precioKg * $kilos, 2);
+        }
+
+        return ['precio_kg' => $precioKg, 'importe' => $importe];
+    }
+
     private function renglon(Tropa $tropa, string $tipo, int $cabezas, float $kilos, string $fecha, ?int $userId, array $extra = []): HaciendaMovimiento
     {
         return HaciendaMovimiento::create(array_merge([

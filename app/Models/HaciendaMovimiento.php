@@ -18,7 +18,7 @@ class HaciendaMovimiento extends Model
     protected $table = 'hacienda_movimientos';
 
     protected $fillable = [
-        'tropa_id', 'tipo', 'subtipo', 'fecha', 'cabezas', 'kilos', 'categoria_id',
+        'tropa_id', 'tipo', 'subtipo', 'fecha', 'cabezas', 'kilos', 'precio_kg', 'importe', 'categoria_id',
         'establecimiento_id', 'deposito_id', 'grupo', 'tropa_relacionada_id',
         'vendedor_id', 'consignatario_id', 'cliente_id', 'transportista', 'patente', 'destino',
         'documento_tipo', 'documento_numero', 'causa_mortandad_id', 'observacion',
@@ -29,6 +29,8 @@ class HaciendaMovimiento extends Model
         'fecha' => 'date',
         'cabezas' => 'integer',
         'kilos' => 'decimal:2',
+        'precio_kg' => 'decimal:2',
+        'importe' => 'decimal:2',
     ];
 
     public function tropa()
