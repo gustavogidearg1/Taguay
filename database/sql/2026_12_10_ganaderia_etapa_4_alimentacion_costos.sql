@@ -51,10 +51,18 @@ CREATE TABLE IF NOT EXISTS `alimentaciones` (
   CONSTRAINT `alimentaciones_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3) Precio de compra y de venta en el libro de hacienda
-ALTER TABLE `hacienda_movimientos`
-  ADD COLUMN IF NOT EXISTS `precio_kg` decimal(12,2) DEFAULT NULL AFTER `kilos`,
-  ADD COLUMN IF NOT EXISTS `importe` decimal(16,2) DEFAULT NULL AFTER `precio_kg`;
+-- 3) Precio de compra y de venta en el libro de hacienda.
+--    MySQL no acepta "ADD COLUMN IF NOT EXISTS": se consulta si la columna ya existe
+--    y solo en ese caso se arma el ALTER (si existe, se ejecuta un SELECT inofensivo).
+SET @falta = (SELECT COUNT(*) = 0 FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hacienda_movimientos' AND COLUMN_NAME = 'precio_kg');
+SET @sql = IF(@falta, 'ALTER TABLE `hacienda_movimientos` ADD COLUMN `precio_kg` decimal(12,2) DEFAULT NULL AFTER `kilos`', 'SELECT 1');
+PREPARE paso FROM @sql; EXECUTE paso; DEALLOCATE PREPARE paso;
+
+SET @falta = (SELECT COUNT(*) = 0 FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hacienda_movimientos' AND COLUMN_NAME = 'importe');
+SET @sql = IF(@falta, 'ALTER TABLE `hacienda_movimientos` ADD COLUMN `importe` decimal(16,2) DEFAULT NULL AFTER `precio_kg`', 'SELECT 1');
+PREPARE paso FROM @sql; EXECUTE paso; DEALLOCATE PREPARE paso;
 
 -- 4) Registrar la migración como ejecutada
 INSERT INTO `migrations` (`migration`, `batch`)
