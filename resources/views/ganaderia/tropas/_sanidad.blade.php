@@ -75,6 +75,7 @@
                                     @endif
                                     @if ($t->observacion) <div class="small text-muted">{{ $t->observacion }}</div> @endif
                                     <div class="small text-muted">Cargó {{ $t->user->name ?? '—' }} el {{ $t->created_at?->format('d/m/Y H:i') }}</div>
+                                    @if ($t->editado_at) <div class="small text-primary">Corrigió {{ $t->editor->name ?? '—' }} el {{ $t->editado_at->format('d/m/Y H:i') }}</div> @endif
                                 </td>
                                 <td class="text-end text-nowrap">{{ $n($t->cabezas) }} <span class="text-muted small">de {{ $n($t->cabezas_tropa) }}</span></td>
                                 <td class="text-nowrap">
@@ -113,6 +114,7 @@
                                     @endif
                                     @role('admin')
                                         @if ($t->tropa_id === $tropa->id)
+                                            <a href="{{ route('ganaderia.tratamientos.edit', $t) }}" class="btn btn-sm btn-outline-primary" title="Corregir el tratamiento"><i class="fa-solid fa-pen"></i></a>
                                             <form action="{{ route('ganaderia.tratamientos.destroy', $t) }}" method="POST" class="d-inline"
                                                   onsubmit="return confirm('¿Eliminar este tratamiento?')">
                                                 @csrf @method('DELETE')

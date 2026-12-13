@@ -227,9 +227,13 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::delete('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'destroy'])
         ->name('movimientos.destroy')->middleware('role:admin');
 
-    // Etapa 2: pesadas y GMD (la pesada se carga desde "Cargar movimiento")
+    // Etapa 2: pesadas y GMD (la pesada se carga desde "Cargar movimiento"; el administrador la corrige)
     Route::get('pesadas', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'index'])->name('pesadas.index');
     Route::get('pesadas/exportar', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'exportar'])->name('pesadas.exportar');
+    Route::get('pesadas/{pesada}/editar', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'edit'])
+        ->name('pesadas.edit')->middleware('role:admin');
+    Route::put('pesadas/{pesada}', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'update'])
+        ->name('pesadas.update')->middleware('role:admin');
 
     // Etapa 3: sanidad y alertas (el tratamiento se carga desde "Cargar movimiento")
     Route::get('sanidad', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'index'])->name('sanidad.index');
@@ -238,12 +242,20 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::patch('tratamientos/{tratamiento}/descartar-proxima', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'descartarProxima'])->name('tratamientos.descartar');
     Route::delete('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'destroy'])
         ->name('tratamientos.destroy')->middleware('role:admin');
+    Route::get('tratamientos/{tratamiento}/editar', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'edit'])
+        ->name('tratamientos.edit')->middleware('role:admin');
+    Route::put('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'update'])
+        ->name('tratamientos.update')->middleware('role:admin');
 
     // Etapa 4: alimentación y costos (la entrega de alimento se carga desde "Cargar movimiento")
     Route::get('alimentacion', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'index'])->name('alimentacion.index');
     Route::get('alimentacion/exportar', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'exportar'])->name('alimentacion.exportar');
     Route::delete('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'destroy'])
         ->name('alimentacion.destroy')->middleware('role:admin');
+    Route::get('alimentacion/{alimentacion}/editar', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'edit'])
+        ->name('alimentacion.edit')->middleware('role:admin');
+    Route::put('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'update'])
+        ->name('alimentacion.update')->middleware('role:admin');
     Route::get('costos', [\App\Http\Controllers\Ganaderia\CostoController::class, 'index'])->name('costos.index');
     Route::get('costos/exportar', [\App\Http\Controllers\Ganaderia\CostoController::class, 'exportar'])->name('costos.exportar');
     Route::patch('movimientos/{movimiento}/precio', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'precio'])

@@ -105,7 +105,17 @@
                                     @else — @endif
                                 </td>
                                 <td class="text-end text-nowrap">{{ $t->costo !== null ? '$ ' . $n($t->costo) : '—' }}</td>
-                                <td class="small text-muted">{{ $t->user->name ?? '—' }}<div>{{ $t->created_at?->format('d/m/Y H:i') }}</div></td>
+                                <td class="small text-muted">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <div>
+                                            {{ $t->user->name ?? '—' }}<div>{{ $t->created_at?->format('d/m/Y H:i') }}</div>
+                                            @if ($t->editado_at) <div class="text-primary">Corregido el {{ $t->editado_at->format('d/m/Y') }}</div> @endif
+                                        </div>
+                                        @role('admin')
+                                            <a href="{{ route('ganaderia.tratamientos.edit', $t) }}" class="btn btn-sm btn-outline-primary ms-auto" title="Corregir el tratamiento"><i class="fa-solid fa-pen"></i></a>
+                                        @endrole
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="8" class="text-center text-muted py-4">No hay tratamientos para mostrar.</td></tr>

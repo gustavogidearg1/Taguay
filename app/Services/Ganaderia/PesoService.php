@@ -44,7 +44,7 @@ class PesoService
             ];
         }
 
-        $pesadas = Pesada::with('user')->where('tropa_id', $tropa->id)->orderBy('fecha')->orderBy('id')->get();
+        $pesadas = Pesada::with(['user', 'editor'])->where('tropa_id', $tropa->id)->orderBy('fecha')->orderBy('id')->get();
         foreach ($pesadas as $p) {
             $puntos[] = [
                 'fecha' => $p->fecha,

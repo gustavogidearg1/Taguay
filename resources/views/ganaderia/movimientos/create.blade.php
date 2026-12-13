@@ -512,8 +512,6 @@
     .unidad-dosis { max-width: 90px; }
     .precio-caja { border: 1px solid #dee2e6; border-radius: 12px; padding: 12px 14px; background: #fff; }
     .info-tropa { border: 1px solid #badcc4; background: #edf8f0; border-radius: 12px; padding: 10px 14px; font-size: .95rem; }
-    .org-buscador .org-resultados { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: 260px; overflow-y: auto; }
-    .org-buscador .org-limpiar { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #6c757d; }
     [data-bs-toggle="collapse"] .fa-chevron-down { transition: transform .2s ease; }
     [data-bs-toggle="collapse"][aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
 </style>
@@ -641,53 +639,6 @@ document.addEventListener('DOMContentLoaded', function () {
     [cabP, kilP, desP].forEach(el => el.addEventListener('input', calcularPesada));
     selTropa.addEventListener('change', calcularPesada);
     radios.forEach(r => r.addEventListener('change', calcularPesada));
-
-    // ---------- Buscador de organizaciones ----------
-    const urlBuscar = @json(route('ganaderia.organizaciones.buscar'));
-    form.querySelectorAll('[data-org-buscador]').forEach(function (caja) {
-        const texto = caja.querySelector('[data-org-texto]');
-        const oculto = caja.querySelector('[data-org-id]');
-        const lista = caja.querySelector('[data-org-resultados]');
-        const limpiar = caja.querySelector('[data-org-limpiar]');
-        let espera = null;
-
-        const elegir = function (id, nombre) {
-            oculto.value = id; texto.value = nombre; lista.hidden = true; limpiar.hidden = !id;
-        };
-        limpiar.hidden = !oculto.value;
-
-        texto.addEventListener('input', function () {
-            oculto.value = '';            // si cambia el texto, hay que volver a elegir de la lista
-            limpiar.hidden = true;
-            clearTimeout(espera);
-            const q = texto.value.trim();
-            if (q.length < 2) { lista.hidden = true; return; }
-
-            espera = setTimeout(async function () {
-                const r = await fetch(urlBuscar + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
-                const datos = r.ok ? await r.json() : [];
-                lista.innerHTML = '';
-                if (!datos.length) {
-                    lista.innerHTML = '<div class="list-group-item text-muted small">Sin resultados</div>';
-                } else {
-                    datos.forEach(function (o) {
-                        const b = document.createElement('button');
-                        b.type = 'button';
-                        b.className = 'list-group-item list-group-item-action';
-                        b.textContent = o.name;
-                        b.addEventListener('click', () => elegir(o.id, o.name));
-                        lista.appendChild(b);
-                    });
-                }
-                lista.hidden = false;
-            }, 250);
-        });
-
-        limpiar.addEventListener('click', () => { elegir('', ''); texto.focus(); });
-        document.addEventListener('click', e => { if (!caja.contains(e.target)) lista.hidden = true; });
-        // Texto escrito pero sin elegir de la lista: se limpia para no confundir
-        texto.addEventListener('blur', () => setTimeout(() => { if (!oculto.value) texto.value = ''; }, 400));
-    });
 
     // ---------- Sanidad: datos sugeridos por el producto ----------
     const selProd = document.getElementById('productoSanitario');
@@ -848,4 +799,5 @@ document.addEventListener('DOMContentLoaded', function () {
     calcularPrecio('Salida');
 });
 </script>
+@include('ganaderia._buscar_organizacion_script')
 @endsection

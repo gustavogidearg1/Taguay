@@ -14,7 +14,7 @@ class Alimentacion extends Model
 
     protected $fillable = [
         'tropa_id', 'fecha', 'alimento_id', 'cantidad', 'unidad', 'kilos', 'cabezas_tropa',
-        'precio_unitario', 'importe', 'observacion', 'origen_carga', 'user_id',
+        'precio_unitario', 'importe', 'observacion', 'origen_carga', 'user_id', 'editado_por', 'editado_at',
     ];
 
     protected $casts = [
@@ -24,6 +24,7 @@ class Alimentacion extends Model
         'cabezas_tropa' => 'integer',
         'precio_unitario' => 'decimal:2',
         'importe' => 'decimal:2',
+        'editado_at' => 'datetime',
     ];
 
     public function tropa()
@@ -39,6 +40,12 @@ class Alimentacion extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Administrador que hizo la última corrección (null = nunca se corrigió). */
+    public function editor()
+    {
+        return $this->belongsTo(User::class, 'editado_por');
     }
 
     /** Cantidad para mostrar: "20 rollos", "10.000 kg", "2,5 tn" (sin decimales si es entera). */

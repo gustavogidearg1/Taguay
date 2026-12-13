@@ -137,6 +137,7 @@
                             <th class="text-end">GMD</th>
                             <th class="text-end">Proyectado</th>
                             <th class="text-end">Desvío</th>
+                            @role('admin') <th></th> @endrole
                         </tr>
                     </thead>
                     <tbody>
@@ -146,6 +147,9 @@
                                 <td>
                                     {{ $p['etiqueta'] }}
                                     @if (! $p['real']) <span class="badge bg-light text-secondary border">estimado</span> @endif
+                                    @if ($p['pesada']?->editado_at)
+                                        <div class="small text-primary">Corrigió {{ $p['pesada']->editor->name ?? '—' }} el {{ $p['pesada']->editado_at->format('d/m/Y H:i') }}</div>
+                                    @endif
                                     @if ($p['pesada']?->desbaste_pct > 0)
                                         <div class="small text-muted">Balanza {{ $n($p['pesada']->kilos_balanza) }} kg, desbaste {{ $n($p['pesada']->desbaste_pct, 1) }} %</div>
                                     @endif
@@ -157,6 +161,13 @@
                                 <td class="text-end fw-semibold {{ $p['gmd'] !== null && $p['gmd'] < 0 ? 'text-danger' : '' }}">{{ $gmdTxt($p['gmd']) }}</td>
                                 <td class="text-end text-primary">{{ $p['proyectado'] !== null ? $n($p['proyectado'], 1) : '—' }}</td>
                                 <td class="text-end {{ $p['desvio'] !== null && $p['desvio'] < 0 ? 'text-danger' : '' }}">{{ $p['desvio'] !== null ? ($p['desvio'] > 0 ? '+' : '') . $n($p['desvio'], 1) : '—' }}</td>
+                                @role('admin')
+                                    <td class="text-end">
+                                        @if ($p['pesada'] && $p['pesada']->tropa_id === $tropa->id)
+                                            <a href="{{ route('ganaderia.pesadas.edit', $p['pesada']) }}" class="btn btn-sm btn-outline-primary" title="Corregir la pesada"><i class="fa-solid fa-pen"></i></a>
+                                        @endif
+                                    </td>
+                                @endrole
                             </tr>
                         @endforeach
                     </tbody>

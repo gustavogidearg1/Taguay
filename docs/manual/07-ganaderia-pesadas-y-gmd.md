@@ -84,4 +84,17 @@ Al pie figuran los **kilos producidos** por la tropa: lo que ganó cada cabeza, 
 
 ## 6. Corregir una pesada (solo Administrador)
 
-Una pesada se elimina como cualquier movimiento: desde el historial de la tropa, y solo si es lo **último** que le pasó. El peso de la tropa vuelve al que tenía antes. Después se carga de nuevo con los datos correctos.
+Una pesada mal cargada **se corrige** con el botón del lápiz: en la sección **Peso y GMD** de la ficha de la tropa o en el historial. El botón solo lo ve el **Administrador**.
+
+Se pueden cambiar la fecha, las cabezas pesadas, los kilos de balanza, el desbaste y la observación. Al guardar:
+
+- Se recalcula el peso de la tropa y la GMD.
+- Si hay una pesada **posterior**, se ajusta sola para que su peso siga siendo el que se midió ese día.
+- Arriba del formulario queda quién la cargó; en la ficha, la línea *Corrigió …* dice quién la corrigió y cuándo.
+
+**Reglas:**
+
+- La fecha tiene que quedar entre el movimiento anterior y el siguiente de la tropa.
+- Si después de la pesada hubo otros movimientos que **no son pesadas** (una venta, una mortandad, un traslado), esos movimientos se calcularon con este peso. En ese caso el formulario aparece con un **candado**: solo se pueden corregir la fecha y la observación. Para cambiar los kilos hay que eliminar primero esos movimientos.
+
+Si se prefiere, la pesada también se puede **eliminar** desde el historial, siempre que sea lo último que le pasó a la tropa, y cargarla de nuevo.

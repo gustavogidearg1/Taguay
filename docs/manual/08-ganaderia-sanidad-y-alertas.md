@@ -92,4 +92,13 @@ La sección **Sanidad** de la ficha muestra:
 
 ## 9. Corregir un tratamiento (solo Administrador)
 
-Un tratamiento mal cargado se elimina desde la ficha de la tropa (botón rojo) y se carga de nuevo. Como no afecta el stock, se puede eliminar aunque haya movimientos posteriores. Si ese tratamiento había dado por hecha una próxima aplicación, esa próxima vuelve a quedar pendiente.
+Un tratamiento mal cargado **se corrige** con el botón del lápiz, en la sección **Sanidad** de la ficha de la tropa o en **Ganadería → Sanidad**. El botón solo lo ve el **Administrador**.
+
+Se puede cambiar todo menos la tropa: fecha, tipo, producto, cabezas, dosis, carencia, próxima aplicación, veterinario, lote, costo y observación. Al guardar:
+
+- Se recalcula la **fecha de carencia**. Por ejemplo: si la fecha estaba mal, la carencia se corre con ella.
+- Se recalculan las **próximas aplicaciones** de la tropa: una próxima que este tratamiento daba por cumplida puede volver a quedar pendiente, y al revés.
+- Si se borra la próxima aplicación, deja de figurar en las alertas. Si se cambia su fecha, vuelve a quedar **pendiente**.
+- En la ficha queda la línea *Corrigió …* con el nombre de quien lo corrigió y la fecha.
+
+Si el tratamiento se cargó en **otra tropa**, hay que eliminarlo (botón rojo) y cargarlo de nuevo en la correcta. Como no afecta el stock, se puede eliminar aunque haya movimientos posteriores.

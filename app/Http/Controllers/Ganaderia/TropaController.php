@@ -69,7 +69,7 @@ class TropaController extends Controller
             'tratamientos' => $tratamientos = $sanidad->tratamientosDeLaTropa($tropa),
             'carencia' => $sanidad->carenciaVigente($tropa),
             'costoSanitario' => $sanidad->costo($tratamientos),
-            'alimentaciones' => $tropa->alimentaciones()->with(['alimento', 'user'])->orderByDesc('fecha')->orderByDesc('id')->get(),
+            'alimentaciones' => $tropa->alimentaciones()->with(['alimento', 'user', 'editor'])->orderByDesc('fecha')->orderByDesc('id')->get(),
             'costos' => $costos->tropa($tropa),   // compra, sanidad, alimentación, ventas y resultado
         ]);
     }

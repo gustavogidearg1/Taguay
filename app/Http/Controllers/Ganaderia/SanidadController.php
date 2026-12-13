@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
+use App\Models\ProductoSanitario;
 use App\Models\Tratamiento;
 use App\Services\Ganaderia\SanidadService;
 use App\Support\Ganaderia;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -75,6 +77,63 @@ class SanidadController extends Controller
         $this->sanidad->descartarProxima($tratamiento);
 
         return back()->with('success', 'La próxima aplicación quedó descartada.');
+    }
+
+    /** Formulario para corregir un tratamiento. Solo el administrador (lo controla la ruta). */
+    public function edit(Tratamiento $tratamiento)
+    {
+        $this->autorizarTropa($tratamiento->tropa);
+
+        return view('ganaderia.sanidad.editar', [
+            't' => $tratamiento->load(['tropa.establecimiento', 'tropa.deposito', 'veterinario', 'user', 'editor']),
+            // Los activos y, si ya no está activo, el que tiene cargado
+            'productos' => ProductoSanitario::where('activo', true)->orWhere('id', $tratamiento->producto_sanitario_id)->orderBy('nombre')->get(),
+            'tipos' => Ganaderia::TIPOS_TRATAMIENTO,
+            'vias' => Ganaderia::VIAS_APLICACION,
+        ]);
+    }
+
+    /** Guarda la corrección. Solo el administrador (lo controla la ruta). */
+    public function update(Request $request, Tratamiento $tratamiento)
+    {
+        $this->autorizarTropa($tratamiento->tropa);
+
+        $d = $request->validate([
+            'fecha' => ['required', 'date', 'before_or_equal:today'],
+            'subtipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_TRATAMIENTO))],
+            'producto_sanitario_id' => ['nullable', 'exists:productos_sanitarios,id'],
+            'cabezas' => ['nullable', 'integer', 'min:1'],
+            'dosis' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'unidad' => ['nullable', 'string', 'max:20'],
+            'cantidad_total' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'via' => ['nullable', Rule::in(array_keys(Ganaderia::VIAS_APLICACION))],
+            'motivo' => ['nullable', 'required_if:subtipo,curativo', 'string', 'max:200'],
+            'responsable' => ['nullable', 'string', 'max:100'],
+            'veterinario_id' => ['nullable', 'exists:organizaciones,id'],
+            'lote_medicamento' => ['nullable', 'string', 'max:60'],
+            'vencimiento_medicamento' => ['nullable', 'date'],
+            'dias_carencia' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'costo' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'proxima_fecha' => ['nullable', 'date'],
+            'proxima_descripcion' => ['nullable', 'string', 'max:150'],
+            'observacion' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'fecha.before_or_equal' => 'La fecha no puede ser posterior a hoy.',
+            'subtipo.required' => 'Elegí el tipo de intervención.',
+            'motivo.required_if' => 'En un tratamiento curativo indicá el motivo o diagnóstico.',
+        ]);
+
+        if (empty($d['producto_sanitario_id']) && ! in_array($d['subtipo'], ['control', 'otro'], true)) {
+            return back()->withInput()->withErrors(['producto_sanitario_id' => 'Elegí el producto aplicado.']);
+        }
+
+        $d['tipo'] = $d['subtipo'];
+        $t = $this->sanidad->actualizar($tratamiento, $d, $request->user()->id);
+
+        $mensaje = "Tratamiento corregido: {$t->tipo_label} ({$t->descripcion}) a {$t->cabezas} cabezas.";
+        $mensaje .= $t->carencia_hasta ? ' En carencia hasta el ' . $t->carencia_hasta->format('d/m/Y') . '.' : ' Sin carencia.';
+
+        return redirect()->route('ganaderia.tropas.show', $t->tropa_id)->with('success', $mensaje);
     }
 
     /** Solo el administrador (lo controla la ruta). */

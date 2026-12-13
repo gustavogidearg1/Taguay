@@ -101,7 +101,17 @@
                                 <td class="text-end text-nowrap">
                                     @if ($a->importe !== null) $ {{ $n($a->importe) }} @else <span class="badge bg-warning text-dark">Sin precio</span> @endif
                                 </td>
-                                <td class="small text-muted">{{ $a->user->name ?? '—' }}<div>{{ $a->created_at?->format('d/m/Y H:i') }}</div></td>
+                                <td class="small text-muted">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <div>
+                                            {{ $a->user->name ?? '—' }}<div>{{ $a->created_at?->format('d/m/Y H:i') }}</div>
+                                            @if ($a->editado_at) <div class="text-primary">Corregida el {{ $a->editado_at->format('d/m/Y') }}</div> @endif
+                                        </div>
+                                        @role('admin')
+                                            <a href="{{ route('ganaderia.alimentacion.edit', $a) }}" class="btn btn-sm btn-outline-primary ms-auto" title="Corregir la entrega"><i class="fa-solid fa-pen"></i></a>
+                                        @endrole
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="text-center text-muted py-4">No hay entregas para mostrar.</td></tr>

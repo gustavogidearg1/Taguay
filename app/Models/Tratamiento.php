@@ -19,6 +19,7 @@ class Tratamiento extends Model
         'cantidad_total', 'via', 'motivo', 'responsable', 'veterinario_id', 'lote_medicamento',
         'vencimiento_medicamento', 'dias_carencia', 'carencia_hasta', 'costo', 'proxima_fecha',
         'proxima_descripcion', 'proxima_estado', 'proxima_resuelta_por', 'observacion', 'origen_carga', 'user_id',
+        'editado_por', 'editado_at',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class Tratamiento extends Model
         'dosis' => 'decimal:2',
         'cantidad_total' => 'decimal:2',
         'costo' => 'decimal:2',
+        'editado_at' => 'datetime',
     ];
 
     public function tropa()
@@ -52,6 +54,12 @@ class Tratamiento extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Administrador que hizo la última corrección (null = nunca se corrigió). */
+    public function editor()
+    {
+        return $this->belongsTo(User::class, 'editado_por');
     }
 
     public function getTipoLabelAttribute(): string

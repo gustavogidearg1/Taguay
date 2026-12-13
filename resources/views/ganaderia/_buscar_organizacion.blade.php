@@ -1,10 +1,11 @@
 {{--
     Buscador de organizaciones (hay miles: se busca escribiendo).
-    Variables: $campo (name del input oculto), $etiqueta, $ayuda, $obligatorio (bool, opcional).
-    El comportamiento está en el script de ganaderia/movimientos/create.
+    Variables: $campo (name del input oculto), $etiqueta, $ayuda, $obligatorio (bool, opcional),
+    $valor (id ya elegido, opcional: al corregir un registro).
+    El comportamiento está en ganaderia._buscar_organizacion_script.
 --}}
 @php
-    $idActual = old($campo);
+    $idActual = old($campo, $valor ?? null);
     $nombreActual = $idActual ? optional(\App\Models\Organizacion::find($idActual))->name : '';
 @endphp
 <div class="org-buscador" data-org-buscador>

@@ -8,6 +8,7 @@ use App\Models\Alimentacion;
 use App\Models\Alimento;
 use App\Services\Ganaderia\AlimentacionService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -52,6 +53,43 @@ class AlimentacionController extends Controller
             }
             fclose($out);
         }, 'alimentacion_' . now()->toDateString() . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Formulario para corregir una entrega. Solo el administrador (lo controla la ruta). */
+    public function edit(Alimentacion $alimentacion)
+    {
+        $this->autorizarTropa($alimentacion->tropa);
+
+        return view('ganaderia.alimentacion.editar', [
+            'a' => $alimentacion->load(['tropa.establecimiento', 'tropa.deposito', 'alimento', 'user', 'editor']),
+            // Los activos y, si ya no está activo, el que tiene cargado
+            'alimentos' => Alimento::where('activo', true)->orWhere('id', $alimentacion->alimento_id)->orderBy('nombre')->get(),
+        ]);
+    }
+
+    /** Guarda la corrección. Solo el administrador (lo controla la ruta). */
+    public function update(Request $request, Alimentacion $alimentacion)
+    {
+        $this->autorizarTropa($alimentacion->tropa);
+
+        $d = $request->validate([
+            'fecha' => ['required', 'date', 'before_or_equal:today'],
+            'alimento_id' => ['required', Rule::exists('alimentos', 'id')->where(fn ($q) => $q->where('activo', true)->orWhere('id', $alimentacion->alimento_id))],
+            'cantidad' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
+            'precio_unitario' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'observacion' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'fecha.before_or_equal' => 'La fecha no puede ser posterior a hoy.',
+            'alimento_id.required' => 'Elegí el alimento.',
+            'cantidad.required' => 'Indicá la cantidad entregada.',
+        ]);
+
+        $a = $this->alimentacion->actualizar($alimentacion, $d, $request->user()->id);
+
+        $mensaje = "Entrega corregida: {$a->cantidad_texto} de {$a->alimento->nombre}";
+        $mensaje .= $a->importe !== null ? ' por $ ' . number_format((float) $a->importe, 0, ',', '.') . '.' : ', sin precio.';
+
+        return redirect()->route('ganaderia.tropas.show', $a->tropa_id)->with('success', $mensaje);
     }
 
     /** Solo el administrador (lo controla la ruta). */

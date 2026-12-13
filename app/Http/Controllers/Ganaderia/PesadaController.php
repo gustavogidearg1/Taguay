@@ -4,20 +4,24 @@ namespace App\Http\Controllers\Ganaderia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
+use App\Models\HaciendaMovimiento;
+use App\Models\Pesada;
 use App\Models\Tropa;
+use App\Services\Ganaderia\HaciendaService;
 use App\Services\Ganaderia\PesoService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Pesadas y GMD: el tablero de engorde (una fila por tropa) y la descarga a Excel.
+ * Pesadas y GMD: el tablero de engorde (una fila por tropa), la descarga a Excel y la corrección
+ * de una pesada (solo el administrador).
  * La pesada se carga desde "Cargar movimiento"; los cálculos están en PesoService.
  */
 class PesadaController extends Controller
 {
     use LimitaPorEstablecimiento;
 
-    public function __construct(private PesoService $peso)
+    public function __construct(private PesoService $peso, private HaciendaService $hacienda)
     {
     }
 
@@ -59,6 +63,47 @@ class PesadaController extends Controller
             }
             fclose($out);
         }, 'pesadas_gmd_' . now()->toDateString() . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Formulario para corregir una pesada. Solo el administrador (lo controla la ruta). */
+    public function edit(Pesada $pesada)
+    {
+        $this->autorizarTropa($pesada->tropa);
+
+        // Movimientos posteriores que no son pesadas: si hay, los kilos ya no se pueden corregir
+        $otrosPosteriores = HaciendaMovimiento::where('tropa_id', $pesada->tropa_id)
+            ->where('id', '>', $pesada->movimiento_id)
+            ->where('tipo', '!=', 'pesada')
+            ->orderBy('id')->get();
+
+        return view('ganaderia.pesadas.editar', [
+            'p' => $pesada->load(['tropa.establecimiento', 'tropa.deposito', 'user', 'editor']),
+            'otrosPosteriores' => $otrosPosteriores,
+        ]);
+    }
+
+    /** Guarda la corrección. Solo el administrador (lo controla la ruta). */
+    public function update(Request $request, Pesada $pesada)
+    {
+        $this->autorizarTropa($pesada->tropa);
+
+        $d = $request->validate([
+            'fecha' => ['required', 'date', 'before_or_equal:today'],
+            'cabezas' => ['required', 'integer', 'min:1'],
+            'kilos' => ['required', 'numeric', 'min:1', 'max:999999999'],
+            'desbaste_pct' => ['nullable', 'numeric', 'min:0', 'max:20'],
+            'observacion' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'fecha.before_or_equal' => 'La fecha no puede ser posterior a hoy.',
+            'cabezas.required' => 'Indicá cuántas cabezas se pesaron.',
+            'kilos.required' => 'Indicá los kilos que marcó la balanza.',
+            'desbaste_pct.max' => 'El desbaste no puede superar el 20 %.',
+        ]);
+
+        $p = $this->hacienda->actualizarPesada($pesada, $d, $request->user()->id);
+
+        return redirect()->route('ganaderia.tropas.show', $p->tropa_id)
+            ->with('success', 'Pesada corregida: ' . number_format((float) $p->peso_promedio, 1, ',', '.') . ' kg por cabeza.');
     }
 
     private function estado(Request $request): string

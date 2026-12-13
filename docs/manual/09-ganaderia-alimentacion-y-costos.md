@@ -51,6 +51,12 @@ Debajo se ve el cálculo: kilos totales, kilos por cabeza e importe.
 - La cantidad tiene que ser mayor que cero.
 - Si el alimento no tiene precio, la entrega se guarda igual pero **sin importe**, y el costo de la tropa avisa que está incompleto.
 
+### Corregir una entrega (solo Administrador)
+
+Una entrega mal cargada se corrige con el botón del lápiz, en la sección **Alimentación** de la ficha de la tropa o en **Ganadería → Alimentación**. Se pueden cambiar la fecha, el alimento, la cantidad, el precio y la observación. Al guardar se recalculan los kilos, los kilos por cabeza y el importe, y con ellos el **costo de la tropa**. Si se cambia el alimento, se propone su precio vigente.
+
+En la ficha queda la línea *Corrigió …* con el nombre de quien la corrigió y la fecha. Si la entrega se cargó en **otra tropa**, hay que eliminarla y cargarla de nuevo en la correcta.
+
 ## 4. Precio de compra y de venta
 
 Al cargar un **Ingreso por compra** o una **Salida / Venta a frigorífico o a consignatario** aparece la caja **Precio**:

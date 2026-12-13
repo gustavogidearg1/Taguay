@@ -50,6 +50,7 @@
                                     <span class="fw-semibold">{{ $a->alimento->nombre ?? '—' }}</span>
                                     @if ($a->observacion) <div class="small text-muted">{{ $a->observacion }}</div> @endif
                                     <div class="small text-muted">Cargó {{ $a->user->name ?? '—' }} el {{ $a->created_at?->format('d/m/Y H:i') }}</div>
+                                    @if ($a->editado_at) <div class="small text-primary">Corrigió {{ $a->editor->name ?? '—' }} el {{ $a->editado_at->format('d/m/Y H:i') }}</div> @endif
                                 </td>
                                 <td class="text-end text-nowrap">
                                     {{ $a->cantidad_texto }}
@@ -62,6 +63,7 @@
                                 </td>
                                 <td class="text-end text-nowrap">
                                     @role('admin')
+                                        <a href="{{ route('ganaderia.alimentacion.edit', $a) }}" class="btn btn-sm btn-outline-primary" title="Corregir la entrega"><i class="fa-solid fa-pen"></i></a>
                                         <form action="{{ route('ganaderia.alimentacion.destroy', $a) }}" method="POST" class="d-inline"
                                               onsubmit="return confirm('¿Eliminar esta entrega de alimento?')">
                                             @csrf @method('DELETE')

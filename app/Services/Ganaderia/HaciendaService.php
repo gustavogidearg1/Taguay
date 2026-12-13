@@ -6,6 +6,7 @@ use App\Models\Deposito;
 use App\Models\HaciendaMovimiento;
 use App\Models\Pesada;
 use App\Models\Tropa;
+use App\Support\Ganaderia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -213,6 +214,88 @@ class HaciendaService
                 'origen_carga' => $d['origen_carga'] ?? 'campo',
                 'user_id' => $userId,
             ]);
+        });
+    }
+
+    /**
+     * Corrige una pesada ya cargada (solo el administrador): fecha, cabezas pesadas, kilos de
+     * balanza, desbaste y observación.
+     *
+     * - La fecha tiene que quedar entre el movimiento anterior y el siguiente de la tropa.
+     * - Los kilos de la tropa se recalculan. Si después hubo otras pesadas, la siguiente se
+     *   compensa (su promedio no cambia). Si hubo otros movimientos (mortandad, traslado, venta...),
+     *   esos se calcularon con el peso de esta pesada: los pesos ya no se pueden corregir,
+     *   solo la fecha y la observación.
+     */
+    public function actualizarPesada(Pesada $pesada, array $d, ?int $userId): Pesada
+    {
+        return DB::transaction(function () use ($pesada, $d, $userId) {
+            $mov = $pesada->movimiento;
+            $tropa = $pesada->tropa;
+            $anteriores = HaciendaMovimiento::where('tropa_id', $tropa->id)->where('id', '<', $mov->id);
+            $posteriores = HaciendaMovimiento::where('tropa_id', $tropa->id)->where('id', '>', $mov->id)->orderBy('id')->get();
+
+            // Fecha: entre el movimiento anterior y el siguiente, para no desordenar el historial
+            $desde = (clone $anteriores)->max('fecha');
+            $hasta = $posteriores->min('fecha');
+            if ($desde && $d['fecha'] < substr((string) $desde, 0, 10)) {
+                throw ValidationException::withMessages(['fecha' => 'La pesada no puede ser anterior al movimiento previo de la tropa (' . date('d/m/Y', strtotime($desde)) . ').']);
+            }
+            if ($hasta && $d['fecha'] > substr((string) $hasta, 0, 10)) {
+                throw ValidationException::withMessages(['fecha' => 'La pesada no puede ser posterior al movimiento siguiente de la tropa (' . date('d/m/Y', strtotime($hasta)) . ').']);
+            }
+
+            $total = (int) (clone $anteriores)->sum('cabezas');   // cabezas de la tropa al pesar
+            $pesadas = (int) $d['cabezas'];
+            if ($pesadas > $total) {
+                throw ValidationException::withMessages(['cabezas' => "La tropa {$tropa->codigo} tenía {$total} cabezas: no se pueden haber pesado {$pesadas}."]);
+            }
+
+            $balanza = (float) $d['kilos'];
+            $desbaste = isset($d['desbaste_pct']) && $d['desbaste_pct'] !== '' && $d['desbaste_pct'] !== null ? (float) $d['desbaste_pct'] : null;
+            $netos = round($balanza * (1 - ($desbaste ?? 0) / 100), 2);
+            $promedio = round($netos / $pesadas, 2);
+
+            $cambiaPeso = $pesadas !== (int) $pesada->cabezas_pesadas
+                || abs($balanza - (float) $pesada->kilos_balanza) > 0.001
+                || abs(($desbaste ?? 0) - (float) ($pesada->desbaste_pct ?? 0)) > 0.001;
+
+            if ($cambiaPeso) {
+                $otros = $posteriores->where('tipo', '!=', 'pesada');
+                if ($otros->isNotEmpty()) {
+                    $primero = $otros->first();
+                    throw ValidationException::withMessages(['kilos' => 'Después de esta pesada hubo otros movimientos (' . (Ganaderia::TIPOS[$primero->tipo] ?? $primero->tipo) . ' del ' . date('d/m/Y', strtotime($primero->fecha)) . ') que se calcularon con este peso. Solo se pueden corregir la fecha y la observación; para cambiar los kilos hay que eliminar primero esos movimientos.']);
+                }
+
+                // Lo que cambia el peso de toda la tropa respecto de lo que tenía antes de pesar
+                $diferencia = round($promedio * $total - (float) (clone $anteriores)->sum('kilos'), 2);
+                $delta = round($diferencia - (float) $mov->kilos, 2);
+                $mov->kilos = $diferencia;
+
+                // La pesada siguiente partía de este peso: se compensa para que su promedio no cambie
+                if ($delta != 0.0 && ($siguiente = $posteriores->first())) {
+                    $siguiente->update(['kilos' => round((float) $siguiente->kilos - $delta, 2)]);
+                }
+            }
+
+            $mov->fecha = $d['fecha'];
+            $mov->observacion = $d['observacion'] ?? null;
+            $mov->save();
+
+            $pesada->update([
+                'fecha' => $d['fecha'],
+                'cabezas_pesadas' => $pesadas,
+                'kilos_balanza' => $balanza,
+                'desbaste_pct' => $desbaste,
+                'kilos_netos' => $netos,
+                'peso_promedio' => $promedio,
+                'cabezas_tropa' => $total,
+                'observacion' => $d['observacion'] ?? null,
+                'editado_por' => $userId,
+                'editado_at' => now(),
+            ]);
+
+            return $pesada->refresh();
         });
     }
 

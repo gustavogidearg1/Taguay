@@ -32,56 +32,10 @@ class SanidadService
     public function registrar(Tropa $tropa, array $d, ?int $userId): Tratamiento
     {
         return DB::transaction(function () use ($tropa, $d, $userId) {
-            $total = $tropa->cabezas($d['fecha']);
-            $cabezas = ! empty($d['cabezas']) ? (int) $d['cabezas'] : $total;
-
-            if ($total <= 0) {
-                throw ValidationException::withMessages(['tropa_id' => "La tropa {$tropa->codigo} no tenía hacienda ese día."]);
-            }
-            if ($cabezas > $total) {
-                throw ValidationException::withMessages([
-                    'cabezas' => "La tropa {$tropa->codigo} tenía {$total} cabezas: no se pueden haber tratado {$cabezas}.",
-                ]);
-            }
-            if (! empty($d['proxima_fecha']) && $d['proxima_fecha'] <= $d['fecha']) {
-                throw ValidationException::withMessages(['proxima_fecha' => 'La próxima aplicación tiene que ser posterior a la fecha del tratamiento.']);
-            }
-
-            $producto = ! empty($d['producto_sanitario_id']) ? ProductoSanitario::find($d['producto_sanitario_id']) : null;
-
-            // Si no se escribió, la carencia y la unidad salen del producto
-            $diasCarencia = isset($d['dias_carencia']) && $d['dias_carencia'] !== '' && $d['dias_carencia'] !== null
-                ? (int) $d['dias_carencia']
-                : (int) ($producto->dias_carencia ?? 0);
-            $unidad = ($d['unidad'] ?? null) ?: ($producto->unidad ?? null);
-            $dosis = isset($d['dosis']) && $d['dosis'] !== '' ? (float) $d['dosis'] : null;
-            $cantidadTotal = isset($d['cantidad_total']) && $d['cantidad_total'] !== ''
-                ? (float) $d['cantidad_total']
-                : ($dosis !== null ? round($dosis * $cabezas, 2) : null);
-
-            $tratamiento = Tratamiento::create([
+            $tratamiento = Tratamiento::create($this->datos($tropa, $d) + [
                 'tropa_id' => $tropa->id,
-                'fecha' => $d['fecha'],
                 'tipo' => $d['tipo'],
-                'producto_sanitario_id' => $producto?->id,
-                'cabezas' => $cabezas,
-                'cabezas_tropa' => $total,
-                'dosis' => $dosis,
-                'unidad' => $unidad,
-                'cantidad_total' => $cantidadTotal,
-                'via' => $d['via'] ?? null,
-                'motivo' => $d['motivo'] ?? null,
-                'responsable' => $d['responsable'] ?? null,
-                'veterinario_id' => $d['veterinario_id'] ?? null,
-                'lote_medicamento' => $d['lote_medicamento'] ?? null,
-                'vencimiento_medicamento' => $d['vencimiento_medicamento'] ?? null,
-                'dias_carencia' => $diasCarencia,
-                'carencia_hasta' => $diasCarencia > 0 ? Carbon::parse($d['fecha'])->addDays($diasCarencia)->toDateString() : null,
-                'costo' => isset($d['costo']) && $d['costo'] !== '' ? (float) $d['costo'] : null,
-                'proxima_fecha' => $d['proxima_fecha'] ?? null,
-                'proxima_descripcion' => $d['proxima_descripcion'] ?? null,
                 'proxima_estado' => ! empty($d['proxima_fecha']) ? 'pendiente' : null,
-                'observacion' => $d['observacion'] ?? null,
                 'origen_carga' => $d['origen_carga'] ?? 'campo',
                 'user_id' => $userId,
             ]);
@@ -93,13 +47,124 @@ class SanidadService
                 ->where('proxima_estado', 'pendiente')
                 ->whereDate('fecha', '<=', $d['fecha'])
                 ->where('tipo', $d['tipo'])
-                ->where(fn ($q) => $producto
-                    ? $q->where('producto_sanitario_id', $producto->id)
+                ->where(fn ($q) => $tratamiento->producto_sanitario_id
+                    ? $q->where('producto_sanitario_id', $tratamiento->producto_sanitario_id)
                     : $q->whereNull('producto_sanitario_id'))
                 ->update(['proxima_estado' => 'cumplida', 'proxima_resuelta_por' => $tratamiento->id]);
 
             return $tratamiento;
         });
+    }
+
+    /**
+     * Corrige un tratamiento ya cargado (solo el administrador). La tropa no cambia: si se cargó
+     * en la tropa equivocada, se elimina y se carga de nuevo. La carencia y las próximas
+     * aplicaciones de la tropa se vuelven a calcular. Mismos datos que registrar().
+     */
+    public function actualizar(Tratamiento $tratamiento, array $d, ?int $userId): Tratamiento
+    {
+        return DB::transaction(function () use ($tratamiento, $d, $userId) {
+            $datos = $this->datos($tratamiento->tropa, $d);
+
+            // La próxima aplicación propia: si se borra, no hay nada pendiente; si se carga o
+            // cambia de fecha, vuelve a quedar pendiente (o la cumple otro, ver más abajo).
+            // Si sigue igual, conserva su estado (pendiente, hecha o descartada).
+            $proximaAntes = $tratamiento->proxima_fecha?->toDateString();
+            if (empty($d['proxima_fecha'])) {
+                $datos += ['proxima_estado' => null, 'proxima_resuelta_por' => null];
+            } elseif ($d['proxima_fecha'] !== $proximaAntes) {
+                $datos += ['proxima_estado' => 'pendiente', 'proxima_resuelta_por' => null];
+            }
+
+            $tratamiento->update($datos + [
+                'tipo' => $d['tipo'],
+                'editado_por' => $userId,
+                'editado_at' => now(),
+            ]);
+
+            $this->recalcularProximas($tratamiento->tropa_id);
+
+            return $tratamiento->refresh();
+        });
+    }
+
+    /**
+     * Vuelve a decidir qué próximas aplicaciones de una tropa están hechas, con la misma regla
+     * que al cargar: la cumple un tratamiento cargado después, del mismo tipo y producto, con
+     * fecha igual o posterior. Las descartadas a mano siguen descartadas.
+     */
+    private function recalcularProximas(int $tropaId): void
+    {
+        $todos = Tratamiento::where('tropa_id', $tropaId)->orderBy('id')->get();
+
+        foreach ($todos->whereNotNull('proxima_fecha')->where('proxima_estado', '!=', 'descartada') as $t) {
+            $cumple = $todos->first(fn ($x) => $x->id > $t->id
+                && $x->tipo === $t->tipo
+                && $x->producto_sanitario_id === $t->producto_sanitario_id
+                && $x->fecha->gte($t->fecha));
+
+            $estado = $cumple ? 'cumplida' : 'pendiente';
+            if ($t->proxima_estado !== $estado || $t->proxima_resuelta_por !== $cumple?->id) {
+                // Sin tocar "editado_at": esto no es una corrección de ese tratamiento
+                Tratamiento::whereKey($t->id)->update(['proxima_estado' => $estado, 'proxima_resuelta_por' => $cumple?->id]);
+            }
+        }
+    }
+
+    /**
+     * Valida y calcula los datos de un tratamiento: cabezas, dosis, cantidad total y carencia.
+     * Lo usan registrar() y actualizar().
+     */
+    private function datos(Tropa $tropa, array $d): array
+    {
+        $total = $tropa->cabezas($d['fecha']);
+        $cabezas = ! empty($d['cabezas']) ? (int) $d['cabezas'] : $total;
+
+        if ($total <= 0) {
+            throw ValidationException::withMessages(['tropa_id' => "La tropa {$tropa->codigo} no tenía hacienda ese día."]);
+        }
+        if ($cabezas > $total) {
+            throw ValidationException::withMessages([
+                'cabezas' => "La tropa {$tropa->codigo} tenía {$total} cabezas: no se pueden haber tratado {$cabezas}.",
+            ]);
+        }
+        if (! empty($d['proxima_fecha']) && $d['proxima_fecha'] <= $d['fecha']) {
+            throw ValidationException::withMessages(['proxima_fecha' => 'La próxima aplicación tiene que ser posterior a la fecha del tratamiento.']);
+        }
+
+        $producto = ! empty($d['producto_sanitario_id']) ? ProductoSanitario::find($d['producto_sanitario_id']) : null;
+
+        // Si no se escribió, la carencia y la unidad salen del producto
+        $diasCarencia = isset($d['dias_carencia']) && $d['dias_carencia'] !== '' && $d['dias_carencia'] !== null
+            ? (int) $d['dias_carencia']
+            : (int) ($producto->dias_carencia ?? 0);
+        $unidad = ($d['unidad'] ?? null) ?: ($producto->unidad ?? null);
+        $dosis = isset($d['dosis']) && $d['dosis'] !== '' ? (float) $d['dosis'] : null;
+        $cantidadTotal = isset($d['cantidad_total']) && $d['cantidad_total'] !== ''
+            ? (float) $d['cantidad_total']
+            : ($dosis !== null ? round($dosis * $cabezas, 2) : null);
+
+        return [
+            'fecha' => $d['fecha'],
+            'producto_sanitario_id' => $producto?->id,
+            'cabezas' => $cabezas,
+            'cabezas_tropa' => $total,
+            'dosis' => $dosis,
+            'unidad' => $unidad,
+            'cantidad_total' => $cantidadTotal,
+            'via' => $d['via'] ?? null,
+            'motivo' => $d['motivo'] ?? null,
+            'responsable' => $d['responsable'] ?? null,
+            'veterinario_id' => $d['veterinario_id'] ?? null,
+            'lote_medicamento' => $d['lote_medicamento'] ?? null,
+            'vencimiento_medicamento' => $d['vencimiento_medicamento'] ?? null,
+            'dias_carencia' => $diasCarencia,
+            'carencia_hasta' => $diasCarencia > 0 ? Carbon::parse($d['fecha'])->addDays($diasCarencia)->toDateString() : null,
+            'costo' => isset($d['costo']) && $d['costo'] !== '' ? (float) $d['costo'] : null,
+            'proxima_fecha' => $d['proxima_fecha'] ?? null,
+            'proxima_descripcion' => $d['proxima_descripcion'] ?? null,
+            'observacion' => $d['observacion'] ?? null,
+        ];
     }
 
     /** Elimina un tratamiento. Las próximas que había dado por cumplidas vuelven a quedar pendientes. */
@@ -124,7 +189,7 @@ class SanidadService
 
         for ($nivel = 0; $actual && $nivel < 10; $nivel++) {
             $tratamientos = $tratamientos->merge(
-                Tratamiento::with(['producto', 'tropa', 'veterinario', 'user'])
+                Tratamiento::with(['producto', 'tropa', 'veterinario', 'user', 'editor'])
                     ->where('tropa_id', $actual->id)
                     ->when($hasta, fn ($q) => $q->whereDate('fecha', '<=', $hasta))
                     ->get()

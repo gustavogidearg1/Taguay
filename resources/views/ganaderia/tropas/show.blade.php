@@ -216,6 +216,9 @@
                                     · {{ Ganaderia::ORIGENES_CARGA[$m->origen_carga] ?? $m->origen_carga }}
                                 </div>
                                 @role('admin')
+                                    @if ($m->tipo === 'pesada' && $m->pesada)
+                                        <a href="{{ route('ganaderia.pesadas.edit', $m->pesada) }}" class="btn btn-sm btn-outline-primary ms-auto me-1" title="Corregir la pesada"><i class="fa-solid fa-pen"></i></a>
+                                    @endif
                                     @if ($conPrecio)
                                         <button type="button" class="btn btn-sm {{ $m->importe === null ? 'btn-outline-warning' : 'btn-outline-secondary' }} ms-auto me-1" data-bs-toggle="collapse" data-bs-target="#precio{{ $m->id }}"
                                                 title="{{ $m->importe === null ? 'Cargar el precio' : 'Corregir el precio' }}">
