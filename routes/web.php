@@ -249,6 +249,8 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::patch('tratamientos/{tratamiento}/descartar-proxima', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'descartarProxima'])->name('tratamientos.descartar');
     Route::delete('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'destroy'])
         ->name('tratamientos.destroy')->middleware('role:admin');
+    Route::get('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'show'])
+        ->whereNumber('tratamiento')->name('tratamientos.show');
     Route::get('tratamientos/{tratamiento}/editar', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'edit'])
         ->name('tratamientos.edit')->middleware('role:admin');
     Route::put('tratamientos/{tratamiento}', [\App\Http\Controllers\Ganaderia\SanidadController::class, 'update'])

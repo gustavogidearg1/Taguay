@@ -105,6 +105,9 @@
                                 </td>
                                 <td class="text-end text-nowrap">{{ $t->costo !== null ? '$ ' . $n($t->costo) : '—' }}</td>
                                 <td class="text-end text-nowrap">
+                                    @if ($t->tropa && auth()->user()->puedeVerEstablecimiento($t->tropa->establecimiento_id))
+                                        <a href="{{ route('ganaderia.tratamientos.show', $t) }}" class="btn btn-sm btn-outline-secondary" title="Ver el detalle"><i class="fa-solid fa-eye"></i></a>
+                                    @endif
                                     @if ($t->proxima_estado === 'pendiente' && $t->tropa_id === $tropa->id)
                                         <form action="{{ route('ganaderia.tratamientos.descartar', $t) }}" method="POST" class="d-inline"
                                               onsubmit="return confirm('¿Descartar la próxima aplicación? Deja de aparecer en las alertas.')">

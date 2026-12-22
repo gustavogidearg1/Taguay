@@ -83,7 +83,7 @@
                             <tr>
                                 <td class="text-nowrap">{{ $t->fecha->format('d/m/Y') }}</td>
                                 <td>
-                                    <span class="fw-semibold">{{ $t->descripcion }}</span>
+                                    <a href="{{ route('ganaderia.tratamientos.show', $t) }}" class="fw-semibold text-reset">{{ $t->descripcion }}</a>
                                     <div class="small text-muted">{{ $t->tipo_label }}{{ $t->motivo ? ' · ' . $t->motivo : '' }}</div>
                                 </td>
                                 <td>
@@ -111,9 +111,12 @@
                                             {{ $t->user->name ?? '—' }}<div>{{ $t->created_at?->format('d/m/Y H:i') }}</div>
                                             @if ($t->editado_at) <div class="text-primary">Corregido el {{ $t->editado_at->format('d/m/Y') }}</div> @endif
                                         </div>
-                                        @role('admin')
-                                            <a href="{{ route('ganaderia.tratamientos.edit', $t) }}" class="btn btn-sm btn-outline-primary ms-auto" title="Corregir el tratamiento"><i class="fa-solid fa-pen"></i></a>
-                                        @endrole
+                                        <div class="ms-auto text-nowrap">
+                                            <a href="{{ route('ganaderia.tratamientos.show', $t) }}" class="btn btn-sm btn-outline-secondary" title="Ver el detalle"><i class="fa-solid fa-eye"></i></a>
+                                            @role('admin')
+                                                <a href="{{ route('ganaderia.tratamientos.edit', $t) }}" class="btn btn-sm btn-outline-primary" title="Corregir el tratamiento"><i class="fa-solid fa-pen"></i></a>
+                                            @endrole
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -127,7 +130,7 @@
             {{-- Celular --}}
             <div class="d-md-none">
                 @forelse ($tratamientos as $t)
-                    <a href="{{ route('ganaderia.tropas.show', $t->tropa_id) }}" class="d-block border rounded-4 p-3 mb-2 bg-white text-decoration-none text-reset">
+                    <a href="{{ route('ganaderia.tratamientos.show', $t) }}" class="d-block border rounded-4 p-3 mb-2 bg-white text-decoration-none text-reset">
                         <div class="d-flex justify-content-between gap-2">
                             <div>
                                 <div class="fw-semibold">{{ $t->descripcion }}</div>

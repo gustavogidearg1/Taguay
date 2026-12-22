@@ -90,6 +90,21 @@ La sección **Sanidad** de la ficha muestra:
 
 **Ganadería → Sanidad** muestra todos los tratamientos, con filtros por fecha, establecimiento y tipo de intervención, y el costo total de lo filtrado. El botón **Excel** los descarga para analizar o llevar a Power BI.
 
+### El detalle de un tratamiento
+
+Al hacer clic en la **descripción** de un tratamiento, o en el botón del **ojo**, se abre su detalle. El ojo también está en la sección **Sanidad** de la ficha de la tropa. El detalle muestra:
+
+- **El tratamiento:** fecha y tipo, cabezas tratadas (con el % de la tropa en ese momento), dosis por cabeza y total, costo y costo por cabeza.
+- **Producto y aplicación:** producto, principio activo, vía, motivo, responsable, veterinario, lote y vencimiento del medicamento. Si estaba **vencido al aplicarlo**, aparece una marca roja.
+- **Carencia:** hasta qué fecha dura y cuántos días faltan, o si ya está cumplida.
+- **Próxima aplicación:** si está pendiente, los botones **Cargar** y **Descartar**. Si está hecha, el enlace al tratamiento que la cumplió.
+- **La tropa hoy:** categoría, ubicación y tenencia; cabezas y kilos, último peso, GMD y costo sanitario; si está en carencia y sus próximas aplicaciones pendientes.
+- **Historial sanitario de la tropa:** todos sus tratamientos, con el actual resaltado. Si la tropa salió de otra (por un traslado o una división), incluye los tratamientos que recibió la de origen.
+
+El botón **Imprimir** lo imprime en hoja A4, sin el menú ni los botones, y al final indica la fecha y quién lo imprimió. También sirve para **guardarlo como PDF**: en la ventana de impresión, elegir "Guardar como PDF" como impresora.
+
+Lo ve cualquier usuario con acceso a Ganadería, siempre que pueda ver el campo de la tropa. El botón **Editar** solo lo ve el Administrador.
+
 ## 9. Corregir un tratamiento (solo Administrador)
 
 Un tratamiento mal cargado **se corrige** con el botón del lápiz, en la sección **Sanidad** de la ficha de la tropa o en **Ganadería → Sanidad**. El botón solo lo ve el **Administrador**.

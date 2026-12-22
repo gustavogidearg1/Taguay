@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\ProductoSanitario;
 use App\Models\Tratamiento;
+use App\Services\Ganaderia\PesoService;
 use App\Services\Ganaderia\SanidadService;
 use App\Support\Ganaderia;
 use Illuminate\Http\Request;
@@ -77,6 +78,36 @@ class SanidadController extends Controller
         $this->sanidad->descartarProxima($tratamiento);
 
         return back()->with('success', 'La próxima aplicación quedó descartada.');
+    }
+
+    /**
+     * Detalle de un tratamiento y la situación de su tropa: stock, peso, carencia vigente,
+     * próximas aplicaciones, costo sanitario e historial sanitario (propio y heredado).
+     */
+    public function show(Tratamiento $tratamiento, PesoService $peso)
+    {
+        $tropa = $tratamiento->tropa;
+        $this->autorizarTropa($tropa);
+        $tratamiento->load(['producto', 'veterinario', 'user', 'editor']);
+        $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario']);
+
+        $historial = $this->sanidad->tratamientosDeLaTropa($tropa);
+        $cabezas = $tropa->cabezas();
+
+        return view('ganaderia.sanidad.show', [
+            't' => $tratamiento,
+            'tropa' => $tropa,
+            'cabezas' => $cabezas,
+            'kilos' => $tropa->kilos(),
+            'peso' => $peso->evolucion($tropa)['resumen'],
+            'historial' => $historial,
+            'carencia' => $this->sanidad->carenciaVigente($tropa),
+            'pendientes' => $historial->where('proxima_estado', 'pendiente')->sortBy('proxima_fecha')->values(),
+            'costoSanitario' => $this->sanidad->costo($historial),
+            // La próxima de este tratamiento la cumplió otro, o este cumplió la de otros
+            'resueltaPor' => $tratamiento->proxima_resuelta_por ? Tratamiento::with('producto', 'tropa')->find($tratamiento->proxima_resuelta_por) : null,
+            'resolvio' => Tratamiento::with('producto', 'tropa')->where('proxima_resuelta_por', $tratamiento->id)->orderBy('fecha')->get(),
+        ]);
     }
 
     /** Formulario para corregir un tratamiento. Solo el administrador (lo controla la ruta). */

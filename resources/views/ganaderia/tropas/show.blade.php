@@ -24,6 +24,7 @@
                 </h3>
                 <div class="ms-auto d-flex flex-wrap gap-2">
                     <a href="{{ route('ganaderia.tropas.index') }}" class="btn btn-outline-secondary btn-mat">Volver</a>
+                    @include('ganaderia._imprimir')
                     @if ($tropa->estado === 'activa')
                         <a href="{{ route('ganaderia.movimientos.create', ['tropa' => $tropa->id]) }}" class="btn btn-success btn-mat">
                             <i class="fa-solid fa-plus me-1"></i> Cargar movimiento

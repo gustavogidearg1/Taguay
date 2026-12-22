@@ -31,6 +31,7 @@
                 <h3 class="mat-title"><i class="fa-solid {{ $icono }} me-2"></i> {{ $m->tipo_label }}</h3>
                 <div class="ms-auto d-flex flex-wrap gap-2">
                     <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('ganaderia.movimientos.index') }}" class="btn btn-outline-secondary btn-mat">Volver</a>
+                    @include('ganaderia._imprimir')
                     @role('admin')
                         <a href="{{ route('ganaderia.movimientos.edit', $m) }}" class="btn btn-primary btn-mat"><i class="fa-solid fa-pen me-1"></i> Editar</a>
                     @endrole

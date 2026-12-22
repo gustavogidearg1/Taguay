@@ -82,11 +82,13 @@ Entrando a una tropa se ve:
 
 Lo único que se edita en la ficha es el **nombre** y la **observación**.
 
+El botón **Imprimir** saca la ficha completa en hojas A4, sin el menú ni los botones: datos de la tropa, peso y GMD con el gráfico, sanidad, alimentación, costos e historial. Al final indica la fecha y quién la imprimió. También se puede **guardar como PDF**, eligiendo "Guardar como PDF" como impresora.
+
 ### Ver, editar y anular un movimiento
 
 En **Ganadería → Movimientos**, cada renglón tiene dos botones. También se llega desde el historial de la ficha de la tropa, con **Ver detalle** y el lápiz.
 
-- **Ver** (ojo, todos los usuarios): muestra el detalle completo del movimiento. Incluye la tropa, el depósito, las cantidades, el precio, el transporte, el documento, quién lo cargó y quién lo corrigió. En un traslado o una división se ven los dos renglones.
+- **Ver** (ojo, todos los usuarios): muestra el detalle completo del movimiento. Incluye la tropa, el depósito, las cantidades, el precio, el transporte, el documento, quién lo cargó y quién lo corrigió. En un traslado o una división se ven los dos renglones. Con el botón **Imprimir** sale en hoja A4, sin el menú, o se guarda como PDF.
 - **Editar** (lápiz, solo Administrador): corrige el movimiento sin tener que borrarlo.
 
 | Movimiento | Qué se puede corregir |
