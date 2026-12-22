@@ -69,6 +69,7 @@ Muestra arriba el **total de cabezas y kilos**, cuántas son **propias** y cuán
 - **Fecha:** cambiándola se ve cuánta hacienda había ese día.
 - Se puede filtrar por establecimiento, categoría y tenencia.
 - El botón **Excel** descarga lo que se está viendo.
+- El botón **Imprimir** lo saca en hoja A4 (o como PDF), sin el menú ni los filtros. Arriba indica qué establecimiento, categoría y tenencia se eligieron.
 
 ## 5. La ficha de una tropa
 

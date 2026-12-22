@@ -20,6 +20,7 @@
                     <small class="text-muted fw-normal ms-2">al {{ \Carbon\Carbon::parse($filtros['fecha'])->format('d/m/Y') }}{{ $esHoy ? ' (hoy)' : '' }}</small>
                 </h3>
                 <div class="ms-auto d-flex flex-wrap gap-2">
+                    @include('ganaderia._imprimir')
                     <a href="{{ route('ganaderia.stock.exportar', request()->query()) }}" class="btn btn-outline-success btn-mat">
                         <i class="fa-solid fa-file-excel me-1"></i> Excel
                     </a>
@@ -69,7 +70,13 @@
                     <a href="{{ route('ganaderia.stock') }}" class="btn btn-outline-secondary" title="Limpiar filtros"><i class="fa-solid fa-rotate-left"></i></a>
                 </div>
             </form>
-            <div class="form-text">Cambiá la fecha para ver cuánta hacienda había ese día. El stock se calcula sumando todos los movimientos hasta esa fecha.</div>
+            <div class="form-text d-print-none">Cambiá la fecha para ver cuánta hacienda había ese día. El stock se calcula sumando todos los movimientos hasta esa fecha.</div>
+            {{-- Solo en el papel: qué filtros se aplicaron, porque el formulario no se imprime --}}
+            <div class="d-none d-print-block small">
+                <strong>Establecimiento:</strong> {{ $establecimientos->firstWhere('id', $filtros['establecimiento_id'])->nombre ?? 'Todos' }}
+                · <strong>Categoría:</strong> {{ $categorias->firstWhere('id', $filtros['categoria_id'])->nombre ?? 'Todas' }}
+                · <strong>Tenencia:</strong> {{ $tenencias[$filtros['tenencia']] ?? 'Todas' }}
+            </div>
         </div>
     </div>
 
