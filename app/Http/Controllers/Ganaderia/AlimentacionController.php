@@ -7,6 +7,8 @@ use App\Http\Controllers\Ganaderia\Concerns\LimitaPorEstablecimiento;
 use App\Models\Alimentacion;
 use App\Models\Alimento;
 use App\Services\Ganaderia\AlimentacionService;
+use App\Services\Ganaderia\CostoService;
+use App\Services\Ganaderia\PesoService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -53,6 +55,30 @@ class AlimentacionController extends Controller
             }
             fclose($out);
         }, 'alimentacion_' . now()->toDateString() . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Detalle de una entrega de alimento y la situación de su tropa: stock, peso, GMD,
+     * conversión alimenticia, costo de alimentación e historial de entregas.
+     */
+    public function show(Alimentacion $alimentacion, PesoService $peso, CostoService $costos)
+    {
+        $tropa = $alimentacion->tropa;
+        $this->autorizarTropa($tropa);
+        $alimentacion->load(['alimento', 'user', 'editor']);
+        $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario']);
+
+        $historial = $tropa->alimentaciones()->with('alimento')->orderByDesc('fecha')->orderByDesc('id')->get();
+
+        return view('ganaderia.alimentacion.show', [
+            'a' => $alimentacion,
+            'tropa' => $tropa,
+            'cabezas' => $tropa->cabezas(),
+            'kilos' => $tropa->kilos(),
+            'peso' => $peso->evolucion($tropa)['resumen'],
+            'historial' => $historial,
+            'indicadores' => $costos->tropa($tropa)['indicadores'],
+        ]);
     }
 
     /** Formulario para corregir una entrega. Solo el administrador (lo controla la ruta). */

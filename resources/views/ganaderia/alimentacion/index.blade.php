@@ -86,7 +86,7 @@
                             <tr>
                                 <td class="text-nowrap">{{ $a->fecha->format('d/m/Y') }}</td>
                                 <td>
-                                    <span class="fw-semibold">{{ $a->alimento->nombre ?? '—' }}</span>
+                                    <a href="{{ route('ganaderia.alimentacion.show', $a) }}" class="fw-semibold text-decoration-none text-reset" title="Ver el detalle">{{ $a->alimento->nombre ?? '—' }}</a>
                                     <div class="small text-muted">{{ $a->alimento->tipo_label ?? '' }}</div>
                                 </td>
                                 <td>
@@ -107,9 +107,12 @@
                                             {{ $a->user->name ?? '—' }}<div>{{ $a->created_at?->format('d/m/Y H:i') }}</div>
                                             @if ($a->editado_at) <div class="text-primary">Corregida el {{ $a->editado_at->format('d/m/Y') }}</div> @endif
                                         </div>
-                                        @role('admin')
-                                            <a href="{{ route('ganaderia.alimentacion.edit', $a) }}" class="btn btn-sm btn-outline-primary ms-auto" title="Corregir la entrega"><i class="fa-solid fa-pen"></i></a>
-                                        @endrole
+                                        <div class="ms-auto d-flex gap-1">
+                                            <a href="{{ route('ganaderia.alimentacion.show', $a) }}" class="btn btn-sm btn-outline-secondary" title="Ver el detalle"><i class="fa-solid fa-eye"></i></a>
+                                            @role('admin')
+                                                <a href="{{ route('ganaderia.alimentacion.edit', $a) }}" class="btn btn-sm btn-outline-primary" title="Corregir la entrega"><i class="fa-solid fa-pen"></i></a>
+                                            @endrole
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -123,7 +126,7 @@
             {{-- Celular --}}
             <div class="d-md-none">
                 @forelse ($entregas as $a)
-                    <a href="{{ route('ganaderia.tropas.show', $a->tropa_id) }}" class="d-block border rounded-4 p-3 mb-2 bg-white text-decoration-none text-reset">
+                    <a href="{{ route('ganaderia.alimentacion.show', $a) }}" class="d-block border rounded-4 p-3 mb-2 bg-white text-decoration-none text-reset">
                         <div class="d-flex justify-content-between gap-2">
                             <div>
                                 <div class="fw-semibold">{{ $a->alimento->nombre ?? '—' }}</div>

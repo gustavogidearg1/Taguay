@@ -62,6 +62,7 @@
                                     @if ($a->importe !== null) $ {{ $n($a->importe) }} @else <span class="badge bg-warning text-dark">Sin precio</span> @endif
                                 </td>
                                 <td class="text-end text-nowrap">
+                                    <a href="{{ route('ganaderia.alimentacion.show', $a) }}" class="btn btn-sm btn-outline-secondary" title="Ver el detalle"><i class="fa-solid fa-eye"></i></a>
                                     @role('admin')
                                         <a href="{{ route('ganaderia.alimentacion.edit', $a) }}" class="btn btn-sm btn-outline-primary" title="Corregir la entrega"><i class="fa-solid fa-pen"></i></a>
                                         <form action="{{ route('ganaderia.alimentacion.destroy', $a) }}" method="POST" class="d-inline"

@@ -75,6 +75,18 @@ En las tropas que vinieron del **stock inicial** (Apertura) también se puede ca
 
 **Ganadería → Alimentación.** Todas las entregas, con filtros por alimento, establecimiento y fechas. Arriba se ven los totales: kilos entregados, importe y cantidad de entregas. El botón **Excel** descarga lo que se está viendo.
 
+### El detalle de una entrega
+
+Al hacer clic en el **nombre del alimento**, o en el botón del **ojo**, se abre el detalle de la entrega. El ojo también está en la sección **Alimentación** de la ficha de la tropa. Muestra:
+
+- **La entrega:** fecha, cantidad (y su equivalente en kg si se cargó en rollos, fardos o bolsas), kilos por cabeza según las cabezas que tenía la tropa ese día, importe e importe por cabeza.
+- **Alimento y precio:** el precio que se usó en la entrega y el **precio del catálogo hoy**. Si son distintos, la entrega conserva el suyo: un cambio en el catálogo no la modifica.
+- **Eficiencia de la tropa:** la **conversión alimenticia** (kilos de alimento por cada kilo de carne producido) y el **costo por kg producido**.
+- **La tropa hoy:** cabezas y kilos, último peso, GMD y el costo total de alimentación. Si alguna entrega no tiene precio, lo avisa.
+- **Entregas de alimento a la tropa:** todas, con la actual resaltada y el total.
+
+El botón **Imprimir** lo saca en hoja A4 (o como PDF), sin el menú ni los botones. El botón **Editar** solo lo ve el Administrador.
+
 ## 6. Costos y resultado de una tropa
 
 En la ficha de la tropa, la sección **Costos y resultado** muestra:

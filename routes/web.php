@@ -261,6 +261,8 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::get('alimentacion/exportar', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'exportar'])->name('alimentacion.exportar');
     Route::delete('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'destroy'])
         ->name('alimentacion.destroy')->middleware('role:admin');
+    Route::get('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'show'])
+        ->whereNumber('alimentacion')->name('alimentacion.show');
     Route::get('alimentacion/{alimentacion}/editar', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'edit'])
         ->name('alimentacion.edit')->middleware('role:admin');
     Route::put('alimentacion/{alimentacion}', [\App\Http\Controllers\Ganaderia\AlimentacionController::class, 'update'])

@@ -31,7 +31,7 @@
                los recuadros chicos, las filas ni las líneas del historial */
             .card, .mat-card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
             .card-header { background: #fff !important; break-after: avoid; }
-            tr, .alert, .trat-kpi, .mov-kpi, .trat-caja, [class*="kpi"], .kv, .linea-tiempo .evento, svg { break-inside: avoid; }
+            tr, .alert, .trat-kpi, .mov-kpi, .trat-caja, .ali-caja, [class*="kpi"], .kv, .linea-tiempo .evento, svg { break-inside: avoid; }
 
             /* Imprimir los colores de fondo (recuadros de carencia, fila resaltada) */
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
