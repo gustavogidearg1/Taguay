@@ -357,6 +357,116 @@ class MovimientoController extends Controller
         abort(422);
     }
 
+    /** Detalle de un movimiento: todos sus datos, quién lo cargó y quién lo corrigió. */
+    public function show(HaciendaMovimiento $movimiento)
+    {
+        $this->autorizarMovimiento($movimiento);
+        $movimiento->load(['tropa.establecimiento', 'tropa.deposito', 'categoria', 'establecimiento', 'deposito', 'causaMortandad',
+            'vendedor', 'consignatario', 'cliente', 'user', 'editor', 'pesada', 'tropaRelacionada']);
+
+        return view('ganaderia.movimientos.show', [
+            'm' => $movimiento,
+            'renglones' => $this->hacienda->renglonesDe($movimiento)->load(['tropa', 'deposito.establecimiento', 'categoria']),
+            'puedeAnular' => $this->hacienda->puedeAnular($movimiento),
+        ]);
+    }
+
+    /** Solo el administrador (lo controla la ruta). */
+    public function edit(HaciendaMovimiento $movimiento)
+    {
+        $this->autorizarMovimiento($movimiento);
+
+        // La pesada de control tiene su propia pantalla
+        if ($movimiento->tipo === 'pesada' && $movimiento->pesada) {
+            return redirect()->route('ganaderia.pesadas.edit', $movimiento->pesada);
+        }
+        // El ajuste automático de peso de una venta se corrige desde la venta
+        if ($movimiento->tipo === 'ajuste' && $movimiento->subtipo === 'peso' && $movimiento->grupo
+            && ($venta = HaciendaMovimiento::where('grupo', $movimiento->grupo)->where('tipo', 'salida')->first())) {
+            return redirect()->route('ganaderia.movimientos.edit', $venta);
+        }
+
+        $movimiento->load(['tropa.establecimiento', 'tropa.deposito', 'user', 'editor', 'pesada', 'causaMortandad']);
+
+        return view('ganaderia.movimientos.editar', [
+            'm' => $movimiento,
+            'renglones' => $this->hacienda->renglonesDe($movimiento)->load('tropa'),
+            'cantidades' => $this->hacienda->cantidadesEditables($movimiento),
+            'puedeAnular' => $this->hacienda->puedeAnular($movimiento),
+            'causas' => CausaMortandad::where('activo', true)->orWhere('id', $movimiento->causa_mortandad_id)->orderBy('orden')->orderBy('nombre')->get(),
+            'tiposSalida' => Ganaderia::TIPOS_SALIDA,
+            'salidasConPrecio' => Ganaderia::SALIDAS_CON_PRECIO,
+            'documentos' => Ganaderia::DOCUMENTOS,
+        ]);
+    }
+
+    /** Solo el administrador (lo controla la ruta). */
+    public function update(Request $request, HaciendaMovimiento $movimiento)
+    {
+        $this->autorizarMovimiento($movimiento);
+        abort_if($movimiento->tipo === 'pesada' && $movimiento->pesada, 422);
+
+        $tipo = $movimiento->tipo;
+        $cantidades = $this->hacienda->cantidadesEditables($movimiento);
+        $org = ['nullable', 'exists:organizaciones,id'];
+
+        $reglas = [
+            'fecha' => ['required', 'date', 'before_or_equal:today'],
+            'observacion' => [$tipo === 'ajuste' ? 'required' : 'nullable', 'string', 'max:2000'],
+        ];
+        if (in_array($tipo, ['ingreso', 'apertura', 'salida'], true)) {
+            $reglas += [
+                'transportista' => ['nullable', 'string', 'max:100'],
+                'patente' => ['nullable', 'string', 'max:50'],
+                'documento_tipo' => ['nullable', Rule::in(Ganaderia::DOCUMENTOS)],
+                'documento_numero' => ['nullable', 'string', 'max:60'],
+                'consignatario_id' => $org,
+                'precio_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+                'importe' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+            ];
+        }
+        if (in_array($tipo, ['ingreso', 'apertura'], true)) {
+            $reglas['vendedor_id'] = $org;
+        }
+        if ($tipo === 'salida') {
+            $reglas += [
+                'subtipo' => ['required', Rule::in(array_keys(Ganaderia::TIPOS_SALIDA))],
+                'cliente_id' => $org,
+                'destino' => ['nullable', 'string', 'max:200'],
+            ];
+        }
+        if ($tipo === 'mortandad') {
+            $reglas['causa_mortandad_id'] = ['required', 'exists:causas_mortandad,id'];
+        }
+        if ($cantidades) {
+            $reglas += match ($tipo) {
+                'ingreso', 'apertura' => ['cabezas' => ['required', 'integer', 'min:1', 'max:1000000'], 'kilos' => ['nullable', 'numeric', 'min:0', 'max:999999999']],
+                'mortandad' => ['cabezas' => ['required', 'integer', 'min:1']],
+                'ajuste' => ['cabezas' => ['nullable', 'integer', 'between:-1000000,1000000'], 'kilos' => ['nullable', 'numeric', 'between:-999999999,999999999']],
+            };
+        }
+
+        $d = $request->validate($reglas, [
+            'fecha.before_or_equal' => 'La fecha no puede ser posterior a hoy.',
+            'observacion.required' => 'En un ajuste hay que explicar el motivo.',
+            'cabezas.required' => 'Indicá la cantidad de cabezas.',
+            'causa_mortandad_id.required' => 'Elegí la causa.',
+        ]);
+        if ($cantidades && ! array_key_exists('cabezas', $d)) {
+            $d['cabezas'] = null;   // ajuste solo de kilos
+        }
+
+        $this->hacienda->actualizarMovimiento($movimiento, $d, $request->user()->id);
+
+        return redirect()->route('ganaderia.movimientos.show', $movimiento)->with('success', 'Movimiento corregido.');
+    }
+
+    /** El movimiento está en un campo que el usuario no tiene asignado: 403. */
+    private function autorizarMovimiento(HaciendaMovimiento $m): void
+    {
+        abort_unless(auth()->user()->puedeVerEstablecimiento($m->establecimiento_id), 403, 'Este movimiento es de un establecimiento que no tenés asignado.');
+    }
+
     /** Solo el administrador (lo controla la ruta). */
     public function destroy(HaciendaMovimiento $movimiento)
     {
@@ -386,7 +496,7 @@ class MovimientoController extends Controller
             'importe' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
         ]);
 
-        $this->hacienda->actualizarPrecio($movimiento, $d);
+        $this->hacienda->actualizarPrecio($movimiento, $d + ['updated_by' => $request->user()->id]);
 
         return redirect()->route('ganaderia.tropas.show', $movimiento->tropa_id)->with('success', 'Precio actualizado.');
     }

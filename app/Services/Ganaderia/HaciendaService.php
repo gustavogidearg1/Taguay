@@ -446,6 +446,165 @@ class HaciendaService
         });
     }
 
+    /** Renglones de un movimiento: los dos de un traslado, división o cambio de categoría, o uno solo. */
+    public function renglonesDe(HaciendaMovimiento $mov)
+    {
+        return $mov->grupo
+            ? HaciendaMovimiento::where('grupo', $mov->grupo)->orderBy('id')->get()
+            : $mov->newCollection([$mov]);
+    }
+
+    /** Se puede anular (eliminar) si es lo último que le pasó a cada tropa involucrada. */
+    public function puedeAnular(HaciendaMovimiento $mov): bool
+    {
+        foreach ($this->renglonesDe($mov)->groupBy('tropa_id') as $tropaId => $delaTropa) {
+            if (HaciendaMovimiento::where('tropa_id', $tropaId)->where('id', '>', $delaTropa->max('id'))->exists()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Las cabezas y los kilos solo se corrigen en un ingreso, apertura, mortandad o ajuste,
+     * y si es lo último que le pasó a la tropa: lo que vino después se calculó con esas cantidades.
+     */
+    public function cantidadesEditables(HaciendaMovimiento $mov): bool
+    {
+        return ! $mov->grupo
+            && in_array($mov->tipo, ['ingreso', 'apertura', 'mortandad', 'ajuste'], true)
+            && $this->puedeAnular($mov);
+    }
+
+    /**
+     * Corrige un movimiento (solo el administrador). Siempre: fecha y observación.
+     * Según el tipo: documentación (transporte, documento, organizaciones), precio, causa de muerte,
+     * tipo de salida y, si es lo último de la tropa, las cabezas y los kilos.
+     * Las pesadas de control se corrigen con actualizarPesada().
+     */
+    public function actualizarMovimiento(HaciendaMovimiento $mov, array $d, ?int $userId): HaciendaMovimiento
+    {
+        return DB::transaction(function () use ($mov, $d, $userId) {
+            // El renglón que se edita es el mismo objeto dentro de la lista
+            $renglones = $this->renglonesDe($mov)->map(fn ($r) => $r->id === $mov->id ? $mov : $r);
+            $fecha = $d['fecha'];
+
+            // 1) Fecha: entre el movimiento anterior y el siguiente de cada tropa involucrada
+            foreach ($renglones->groupBy('tropa_id') as $tropaId => $delaTropa) {
+                $tropa = Tropa::find($tropaId);
+                $desde = HaciendaMovimiento::where('tropa_id', $tropaId)->where('id', '<', $delaTropa->min('id'))->max('fecha');
+                $hasta = HaciendaMovimiento::where('tropa_id', $tropaId)->where('id', '>', $delaTropa->max('id'))->min('fecha');
+                if ($desde && $fecha < substr((string) $desde, 0, 10)) {
+                    throw ValidationException::withMessages(['fecha' => "La fecha no puede ser anterior al movimiento previo de la tropa {$tropa->codigo} (" . date('d/m/Y', strtotime($desde)) . ').']);
+                }
+                if ($hasta && $fecha > substr((string) $hasta, 0, 10)) {
+                    throw ValidationException::withMessages(['fecha' => "La fecha no puede ser posterior al movimiento siguiente de la tropa {$tropa->codigo} (" . date('d/m/Y', strtotime($hasta)) . ').']);
+                }
+
+                // Si es el alta de la tropa (ingreso, apertura o la tropa nueva de una división),
+                // no puede quedar después de un tratamiento o una entrega de alimento ya cargados.
+                if (! $desde) {
+                    $primero = collect([
+                        DB::table('tratamientos')->where('tropa_id', $tropaId)->min('fecha'),
+                        DB::table('alimentaciones')->where('tropa_id', $tropaId)->min('fecha'),
+                    ])->filter()->min();
+                    if ($primero && $fecha > substr((string) $primero, 0, 10)) {
+                        throw ValidationException::withMessages(['fecha' => "La tropa {$tropa->codigo} ya tiene sanidad o alimentación cargada desde el " . date('d/m/Y', strtotime($primero)) . ': el alta no puede ser posterior.']);
+                    }
+                    $tropa->update(['fecha_alta' => $fecha, 'updated_by' => $userId]);
+                }
+            }
+
+            foreach ($renglones as $r) {
+                $r->fecha = $fecha;
+                if (! ($r->tipo === 'ajuste' && $r->subtipo === 'peso')) {   // el ajuste automático de peso conserva su texto
+                    $r->observacion = $d['observacion'] ?? null;
+                }
+                $r->updated_by = $userId;
+            }
+
+            // 2) Cabezas y kilos (solo si es lo último de la tropa)
+            if ($this->cantidadesEditables($mov) && array_key_exists('cabezas', $d)) {
+                $previos = HaciendaMovimiento::where('tropa_id', $mov->tropa_id)->where('id', '<', $mov->id);
+                $cabPrev = (int) (clone $previos)->sum('cabezas');
+                $kgPrev = (float) (clone $previos)->sum('kilos');
+                $codigo = $mov->tropa->codigo;
+
+                switch ($mov->tipo) {
+                    case 'ingreso':
+                    case 'apertura':
+                        $mov->cabezas = (int) $d['cabezas'];
+                        $mov->kilos = (float) ($d['kilos'] ?? 0);
+                        break;
+                    case 'mortandad':
+                        $cab = (int) $d['cabezas'];
+                        if ($cab > $cabPrev) {
+                            throw ValidationException::withMessages(['cabezas' => "La tropa {$codigo} tenía {$cabPrev} cabezas: no pueden haber muerto {$cab}."]);
+                        }
+                        $mov->cabezas = -$cab;
+                        $mov->kilos = -($cab === $cabPrev ? $kgPrev : round($cab * ($cabPrev > 0 ? $kgPrev / $cabPrev : 0), 2));
+                        break;
+                    case 'ajuste':
+                        $cab = (int) ($d['cabezas'] ?? 0);
+                        $kg = (float) ($d['kilos'] ?? 0);
+                        if ($cab === 0 && $kg == 0.0) {
+                            throw ValidationException::withMessages(['cabezas' => 'Indicá cuántas cabezas o kilos hay que sumar o restar.']);
+                        }
+                        if ($cabPrev + $cab < 0) {
+                            throw ValidationException::withMessages(['cabezas' => "La tropa {$codigo} tenía {$cabPrev} cabezas: no se le pueden restar " . abs($cab) . '.']);
+                        }
+                        $mov->cabezas = $cab;
+                        $mov->kilos = $kg;
+                        break;
+                }
+            }
+
+            // 3) Datos según el tipo
+            $texto = fn ($k) => isset($d[$k]) && trim((string) $d[$k]) !== '' ? trim((string) $d[$k]) : null;
+            if (in_array($mov->tipo, ['ingreso', 'apertura', 'salida'], true)) {
+                foreach (['transportista', 'documento_tipo', 'documento_numero'] as $k) {
+                    $mov->{$k} = $texto($k);
+                }
+                $mov->patente = $texto('patente') ? mb_strtoupper($texto('patente')) : null;
+                $mov->consignatario_id = $d['consignatario_id'] ?? null;
+            }
+            if (in_array($mov->tipo, ['ingreso', 'apertura'], true)) {
+                $mov->vendedor_id = $d['vendedor_id'] ?? null;
+            }
+            if ($mov->tipo === 'salida') {
+                $mov->subtipo = $d['subtipo'] ?? $mov->subtipo;
+                $mov->cliente_id = $d['cliente_id'] ?? null;
+                $mov->destino = $texto('destino');
+            }
+            if ($mov->tipo === 'mortandad' && ! empty($d['causa_mortandad_id'])) {
+                $mov->causa_mortandad_id = $d['causa_mortandad_id'];
+            }
+
+            // Precio: compra (ingreso de compra o apertura) o venta (a frigorífico o consignatario)
+            $conPrecio = $mov->tipo === 'apertura'
+                || ($mov->tipo === 'ingreso' && in_array($mov->subtipo, Ganaderia::INGRESOS_CON_PRECIO, true))
+                || ($mov->tipo === 'salida' && in_array($mov->subtipo, Ganaderia::SALIDAS_CON_PRECIO, true));
+            if ($conPrecio) {
+                $mov->fill($this->precio(abs((float) $mov->kilos), $d));
+            } elseif ($mov->tipo === 'salida') {
+                $mov->fill(['precio_kg' => null, 'importe' => null]);   // devolución y consumo no tienen precio
+            }
+
+            // Guarda los renglones (el que se edita lleva todos los cambios)
+            $renglones->each->save();
+
+            // La pesada de carga de una venta acompaña la fecha
+            Pesada::whereIn('movimiento_id', $renglones->pluck('id'))->update(['fecha' => $fecha]);
+
+            foreach (Tropa::whereIn('id', $renglones->pluck('tropa_id')->unique())->get() as $tropa) {
+                $this->actualizarEstado($tropa);
+            }
+
+            return $mov->refresh();
+        });
+    }
+
     // ------------------------------------------------------------------
     //  Ayudantes
     // ------------------------------------------------------------------
@@ -457,7 +616,7 @@ class HaciendaService
      */
     public function actualizarPrecio(HaciendaMovimiento $mov, array $d): HaciendaMovimiento
     {
-        $mov->update($this->precio(abs((float) $mov->kilos), $d));
+        $mov->update($this->precio(abs((float) $mov->kilos), $d) + (isset($d['updated_by']) ? ['updated_by' => $d['updated_by']] : []));
 
         return $mov;
     }

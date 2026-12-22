@@ -226,6 +226,13 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
     Route::post('movimientos', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'store'])->name('movimientos.store');
     Route::delete('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'destroy'])
         ->name('movimientos.destroy')->middleware('role:admin');
+    // Detalle de un movimiento (todos) y corrección (solo el administrador)
+    Route::get('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'show'])
+        ->whereNumber('movimiento')->name('movimientos.show');
+    Route::get('movimientos/{movimiento}/editar', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'edit'])
+        ->whereNumber('movimiento')->name('movimientos.edit')->middleware('role:admin');
+    Route::put('movimientos/{movimiento}', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'update'])
+        ->whereNumber('movimiento')->name('movimientos.update')->middleware('role:admin');
 
     // Etapa 2: pesadas y GMD (la pesada se carga desde "Cargar movimiento"; el administrador la corrige)
     Route::get('pesadas', [\App\Http\Controllers\Ganaderia\PesadaController::class, 'index'])->name('pesadas.index');

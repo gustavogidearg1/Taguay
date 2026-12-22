@@ -29,7 +29,7 @@ El módulo de Ganadería permite saber, en cualquier momento, **cuánta hacienda
 | **Alimentación** | Las entregas de alimento a todas las tropas (ver el capítulo 09). |
 | **Costos** | Costo de cada tropa y resultado de las ventas (ver el capítulo 09). |
 | **Alertas sanitarias** | Lo que hay que atender: próximas aplicaciones, mortandad alta, carencias (ver el capítulo 08). El número rojo junto a *Ganadería* cuenta estas alertas. |
-| **Movimientos** | Todos los movimientos cargados, con filtros. |
+| **Movimientos** | Todos los movimientos cargados, con filtros. Desde acá se ve el detalle de cada uno y el Administrador lo edita o lo anula. |
 | Haciendas (historial) | Los registros anteriores a este módulo. Solo consulta. |
 
 ## 3. Cargar movimiento
@@ -82,9 +82,33 @@ Entrando a una tropa se ve:
 
 Lo único que se edita en la ficha es el **nombre** y la **observación**.
 
-### Eliminar un movimiento (solo Administrador)
+### Ver, editar y anular un movimiento
 
-Se puede eliminar únicamente el **último** movimiento de la tropa, desde su ficha. El stock vuelve a como estaba antes. Para corregir uno anterior, hay que eliminar primero los posteriores o cargar un **Ajuste**.
+En **Ganadería → Movimientos**, cada renglón tiene dos botones. También se llega desde el historial de la ficha de la tropa, con **Ver detalle** y el lápiz.
+
+- **Ver** (ojo, todos los usuarios): muestra el detalle completo del movimiento. Incluye la tropa, el depósito, las cantidades, el precio, el transporte, el documento, quién lo cargó y quién lo corrigió. En un traslado o una división se ven los dos renglones.
+- **Editar** (lápiz, solo Administrador): corrige el movimiento sin tener que borrarlo.
+
+| Movimiento | Qué se puede corregir |
+|---|---|
+| Todos | Fecha y observación. La fecha tiene que quedar entre el movimiento anterior y el siguiente de la tropa. |
+| Ingreso y apertura | Vendedor, consignatario, transporte, documento y precio. |
+| Salida / venta | Tipo de salida, cliente, destino, consignatario, transporte, documento y precio. |
+| Mortandad | Causa de muerte. |
+| Traslado, división y cambio de categoría | Solo fecha y observación (se cambian en los dos renglones). |
+| Pesada | Lleva a la pantalla **Corregir pesada** (ver el capítulo 07). |
+
+**Cabezas y kilos:** se pueden corregir en un ingreso, apertura, mortandad o ajuste, **solo si es el último movimiento de la tropa**. Lo que vino después se calculó con esas cantidades; por eso, si hay movimientos posteriores, los campos aparecen con un candado. En una mortandad, los kilos se recalculan solos con el peso promedio.
+
+Si se cambia la fecha de un ingreso, también cambia la fecha de alta de la tropa. Esa fecha no puede quedar después de un tratamiento o una entrega de alimento ya cargados.
+
+En el detalle, el listado y el historial queda registrado **quién corrigió y cuándo**.
+
+### Anular un movimiento (solo Administrador)
+
+Dentro de **Editar**, abajo, está el botón **Anular**. Borra el movimiento del historial y el stock vuelve a como estaba antes. No se puede deshacer.
+
+Solo se puede anular el **último** movimiento de la tropa. Si hay movimientos posteriores, el botón aparece deshabilitado: primero hay que anular los más recientes. En un traslado o una división se anulan los dos renglones, y si se había formado una tropa nueva, desaparece. El botón rojo del historial de la ficha hace lo mismo.
 
 ## 6. Catálogos (solo Administrador)
 

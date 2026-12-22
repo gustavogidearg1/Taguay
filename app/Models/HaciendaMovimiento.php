@@ -89,6 +89,18 @@ class HaciendaMovimiento extends Model
         return $this->hasOne(Pesada::class, 'movimiento_id');
     }
 
+    /** Quién corrigió el movimiento por última vez (administrador). */
+    public function editor()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /** Cuándo se corrigió: solo si alguien lo corrigió (updated_by), si no es null. */
+    public function getEditadoAtAttribute()
+    {
+        return $this->updated_by ? $this->updated_at : null;
+    }
+
     public function getTipoLabelAttribute(): string
     {
         return Ganaderia::TIPOS[$this->tipo] ?? $this->tipo;

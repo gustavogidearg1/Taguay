@@ -69,6 +69,7 @@
                             <th class="text-end">Cabezas</th>
                             <th class="text-end">Kilos</th>
                             <th>Cargó</th>
+                            <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -97,10 +98,18 @@
                                 </td>
                                 <td class="text-end fw-semibold {{ $m->cabezas > 0 ? 'text-success' : ($m->cabezas < 0 ? 'text-danger' : 'text-muted') }}">{{ $m->cabezas != 0 ? $signo($m->cabezas) : '—' }}</td>
                                 <td class="text-end">{{ $signo($m->kilos) }}</td>
-                                <td class="small text-muted">{{ $m->user->name ?? '—' }}<div>{{ $m->created_at?->format('d/m/Y H:i') }}</div></td>
+                                <td class="small text-muted">{{ $m->user->name ?? '—' }}<div>{{ $m->created_at?->format('d/m/Y H:i') }}</div>
+                                    @if ($m->editado_at) <div class="text-primary">Corregido el {{ $m->editado_at->format('d/m/Y') }}</div> @endif
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{{ route('ganaderia.movimientos.show', $m) }}" class="btn btn-sm btn-outline-secondary" title="Ver el detalle"><i class="fa-solid fa-eye"></i></a>
+                                    @role('admin')
+                                        <a href="{{ route('ganaderia.movimientos.edit', $m) }}" class="btn btn-sm btn-outline-primary" title="Editar o anular"><i class="fa-solid fa-pen"></i></a>
+                                    @endrole
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="text-center text-muted py-4">No hay movimientos para mostrar.</td></tr>
+                            <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos para mostrar.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -112,7 +121,7 @@
                     @forelse ($movimientos as $m)
                         @php [$icono, $color] = Ganaderia::TIPOS_ESTILO[$m->tipo] ?? ['fa-circle', 'secondary']; @endphp
                         <div class="col-12">
-                            <a @if ($m->tropa && auth()->user()->puedeVerEstablecimiento($m->tropa->establecimiento_id)) href="{{ route('ganaderia.tropas.show', $m->tropa_id) }}" @endif class="text-decoration-none text-reset">
+                            <a href="{{ route('ganaderia.movimientos.show', $m) }}" class="text-decoration-none text-reset">
                                 <div class="border rounded-4 p-3 bg-white shadow-sm">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <span class="badge bg-{{ $color }}"><i class="fa-solid {{ $icono }} me-1"></i>{{ $m->tipo_label }}</span>
@@ -130,7 +139,7 @@
             </div>
 
             <div class="mt-3">{{ $movimientos->links() }}</div>
-            <div class="form-text">Para eliminar un movimiento, entrá a la ficha de la tropa (solo el Administrador, y solo el último movimiento).</div>
+            <div class="form-text">Con <i class="fa-solid fa-eye"></i> se ve el detalle del movimiento. @role('admin') Con <i class="fa-solid fa-pen"></i> se corrige o se anula (anular, solo el último movimiento de la tropa). @endrole</div>
         </div>
     </div>
 </div>

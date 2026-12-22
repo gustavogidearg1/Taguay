@@ -214,13 +214,13 @@
                                 <div class="small text-muted">
                                     Cargó {{ $m->user->name ?? '—' }} el {{ $m->created_at?->format('d/m/Y H:i') }}
                                     · {{ Ganaderia::ORIGENES_CARGA[$m->origen_carga] ?? $m->origen_carga }}
+                                    @if ($m->editado_at) · <span class="text-primary">Corrigió {{ $m->editor->name ?? '—' }} el {{ $m->editado_at->format('d/m/Y') }}</span> @endif
+                                    · <a href="{{ route('ganaderia.movimientos.show', $m) }}">Ver detalle</a>
                                 </div>
                                 @role('admin')
-                                    @if ($m->tipo === 'pesada' && $m->pesada)
-                                        <a href="{{ route('ganaderia.pesadas.edit', $m->pesada) }}" class="btn btn-sm btn-outline-primary ms-auto me-1" title="Corregir la pesada"><i class="fa-solid fa-pen"></i></a>
-                                    @endif
+                                    <a href="{{ route('ganaderia.movimientos.edit', $m) }}" class="btn btn-sm btn-outline-primary ms-auto me-1" title="Editar o anular el movimiento"><i class="fa-solid fa-pen"></i></a>
                                     @if ($conPrecio)
-                                        <button type="button" class="btn btn-sm {{ $m->importe === null ? 'btn-outline-warning' : 'btn-outline-secondary' }} ms-auto me-1" data-bs-toggle="collapse" data-bs-target="#precio{{ $m->id }}"
+                                        <button type="button" class="btn btn-sm {{ $m->importe === null ? 'btn-outline-warning' : 'btn-outline-secondary' }} me-1" data-bs-toggle="collapse" data-bs-target="#precio{{ $m->id }}"
                                                 title="{{ $m->importe === null ? 'Cargar el precio' : 'Corregir el precio' }}">
                                             <i class="fa-solid fa-dollar-sign"></i>{{ $m->importe === null ? ' Cargar precio' : '' }}
                                         </button>

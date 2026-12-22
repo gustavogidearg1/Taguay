@@ -53,7 +53,7 @@ class TropaController extends Controller
         $tropa->load(['categoria', 'establecimiento', 'deposito', 'propietario', 'creador']);
 
         $movimientos = $tropa->movimientos()
-            ->with(['categoria', 'deposito.establecimiento', 'tropaRelacionada', 'vendedor', 'consignatario', 'cliente', 'causaMortandad', 'user', 'pesada'])
+            ->with(['categoria', 'deposito.establecimiento', 'tropaRelacionada', 'vendedor', 'consignatario', 'cliente', 'causaMortandad', 'user', 'editor', 'pesada'])
             ->orderByDesc('fecha')->orderByDesc('id')
             ->get();
 
