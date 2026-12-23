@@ -269,6 +269,10 @@ Route::middleware(['auth', 'permission:ver_ganadero'])->prefix('ganaderia')->nam
         ->name('alimentacion.update')->middleware('role:admin');
     Route::get('costos', [\App\Http\Controllers\Ganaderia\CostoController::class, 'index'])->name('costos.index');
     Route::get('costos/exportar', [\App\Http\Controllers\Ganaderia\CostoController::class, 'exportar'])->name('costos.exportar');
+
+    // Informe de recría (se calcula con los cambios de categoría; no tiene datos propios)
+    Route::get('recria', [\App\Http\Controllers\Ganaderia\RecriaController::class, 'index'])->name('recria.index');
+    Route::get('recria/exportar', [\App\Http\Controllers\Ganaderia\RecriaController::class, 'exportar'])->name('recria.exportar');
     Route::patch('movimientos/{movimiento}/precio', [\App\Http\Controllers\Ganaderia\MovimientoController::class, 'precio'])
         ->name('movimientos.precio')->middleware('role:admin');
 

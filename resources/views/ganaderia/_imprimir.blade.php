@@ -44,6 +44,10 @@
             .col-md-9, .col-lg-9 { flex: 0 0 auto; width: 75%; }
             svg { max-width: 100% !important; }
             .table-responsive { overflow: visible !important; }
+            /* Listados con versión de celular: en el papel va la tabla de escritorio */
+            .d-none.d-md-block { display: block !important; }
+            .d-md-none { display: none !important; }
+            .table { font-size: 9.5pt; }
 
             /* Los enlaces se imprimen como texto normal */
             a { color: inherit !important; text-decoration: none !important; }

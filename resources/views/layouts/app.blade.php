@@ -238,6 +238,11 @@
                         </a>
                     </li>
                     <li>
+                        <a class="dropdown-item" href="{{ route('ganaderia.recria.index') }}">
+                            <i class="fa-solid fa-seedling me-2"></i> Recría
+                        </a>
+                    </li>
+                    <li>
                         <a class="dropdown-item" href="{{ route('ganaderia.costos.index') }}">
                             <i class="fa-solid fa-coins me-2"></i> Costos
                         </a>

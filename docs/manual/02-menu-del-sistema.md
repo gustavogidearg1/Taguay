@@ -13,7 +13,7 @@ Botón verde destacado. Abre el formulario **Cargar Avance de Campo**: la carga 
 
 | Opción | Quién la ve |
 |---|---|
-| Cargar movimiento, Stock, Tropas, Pesadas, Sanidad, Alertas, Alimentación, Costos, Movimientos | Rol Ganadero y Administrador (ver los capítulos 06 a 09) |
+| Cargar movimiento, Stock, Tropas, Pesadas, Sanidad, Alertas, Alimentación, Recría, Costos, Movimientos | Rol Ganadero y Administrador (ver los capítulos 06 a 09 y 11) |
 | Tablero de hacienda | Quien tenga el reporte **Ganadería** tildado y el Administrador (ver el capítulo 10) |
 | Haciendas (historial) | Rol Ganadero y Administrador |
 
